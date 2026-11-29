@@ -46,6 +46,9 @@ void main() {
 
     test('分隔符与大小写的差别照旧抹平', () {
       expect(channelMergeKey('CCTV 1 综合'), channelMergeKey('cctv-1-综合'));
+      expect(channelMergeKey('CCTV-4K HD (1080p)'), 'cctv4k');
+      expect(channelMergeKey('CCTV-8K 超高清'), 'cctv8k');
+      expect(channelMergeKey('CCTV-4 亚洲'), isNot(channelMergeKey('CCTV-4 美洲')));
     });
   });
 

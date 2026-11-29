@@ -22,6 +22,16 @@ void main() {
           'https://gcore.jsdelivr.net/gh/acme/iptv@dev/cn.m3u');
     });
 
+    test('builds fallback mirrors for jsDelivr URLs', () {
+      final mirrors = githubRawMirrors(Uri.parse(
+          'https://fastly.jsdelivr.net/gh/acme/iptv@main/live.m3u'));
+      expect(mirrors.map((u) => u.toString()).toList(), [
+        'https://gcore.jsdelivr.net/gh/acme/iptv@main/live.m3u',
+        'https://cdn.jsdelivr.net/gh/acme/iptv@main/live.m3u',
+        'https://raw.githubusercontent.com/acme/iptv/main/live.m3u',
+      ]);
+    });
+
     test('returns empty for non-GitHub URLs', () {
       expect(githubRawMirrors(Uri.parse('https://example.com/list.m3u')), isEmpty);
     });

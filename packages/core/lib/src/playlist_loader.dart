@@ -42,32 +42,59 @@ class PlaylistFetchResult {
   final String? contentHash;
 }
 
-/// Generates jsDelivr CDN mirror URIs for `raw.githubusercontent.com` URLs so
-/// clients in regions with unstable GitHub Raw access can fall back automatically.
+/// Generates fallback mirror URIs for both `raw.githubusercontent.com` and
+/// `*.jsdelivr.net/gh/<owner>/<repo>@<branch>/<path>` URLs so mobile/desktop
+/// clients automatically switch nodes if one CDN edge drops the connection.
 List<Uri> githubRawMirrors(Uri url) {
-  if (url.host.toLowerCase() != 'raw.githubusercontent.com') return const [];
-  final seg = url.pathSegments;
-  if (seg.length < 4) return const [];
-  final owner = seg[0];
-  final repo = seg[1];
-  final String branch;
-  final List<String> fileSegments;
-  if (seg.length >= 6 && seg[2] == 'refs' && seg[3] == 'heads') {
-    branch = seg[4];
-    fileSegments = seg.sublist(5);
-  } else {
-    branch = seg[2];
-    fileSegments = seg.sublist(3);
+  final host = url.host.toLowerCase();
+  if (host == 'raw.githubusercontent.com') {
+    final seg = url.pathSegments;
+    if (seg.length < 4) return const [];
+    final owner = seg[0];
+    final repo = seg[1];
+    final String branch;
+    final List<String> fileSegments;
+    if (seg.length >= 6 && seg[2] == 'refs' && seg[3] == 'heads') {
+      branch = seg[4];
+      fileSegments = seg.sublist(5);
+    } else {
+      branch = seg[2];
+      fileSegments = seg.sublist(3);
+    }
+    if (owner.isEmpty || repo.isEmpty || branch.isEmpty || fileSegments.isEmpty) {
+      return const [];
+    }
+    final path = '/gh/$owner/$repo@$branch/${fileSegments.join('/')}';
+    return [
+      Uri(scheme: 'https', host: 'gcore.jsdelivr.net', path: path),
+      Uri(scheme: 'https', host: 'fastly.jsdelivr.net', path: path),
+      Uri(scheme: 'https', host: 'cdn.jsdelivr.net', path: path),
+    ];
   }
-  if (owner.isEmpty || repo.isEmpty || branch.isEmpty || fileSegments.isEmpty) {
-    return const [];
+  if (host.endsWith('jsdelivr.net')) {
+    final seg = url.pathSegments;
+    // Expected: ['gh', '<owner>', '<repo>@<branch>', ...file]
+    if (seg.length < 4 || seg[0] != 'gh') return const [];
+    final owner = seg[1];
+    final repoBranch = seg[2];
+    final at = repoBranch.indexOf('@');
+    if (at <= 0 || at >= repoBranch.length - 1) return const [];
+    final repo = repoBranch.substring(0, at);
+    final branch = repoBranch.substring(at + 1);
+    final fileSegments = seg.sublist(3);
+    final ghPath = '/gh/$owner/$repo@$branch/${fileSegments.join('/')}';
+    final rawPath = '/$owner/$repo/$branch/${fileSegments.join('/')}';
+    return [
+      for (final h in const [
+        'gcore.jsdelivr.net',
+        'fastly.jsdelivr.net',
+        'cdn.jsdelivr.net',
+      ])
+        if (h != host) Uri(scheme: 'https', host: h, path: ghPath),
+      Uri(scheme: 'https', host: 'raw.githubusercontent.com', path: rawPath),
+    ];
   }
-  final path = '/gh/$owner/$repo@$branch/${fileSegments.join('/')}';
-  return [
-    Uri(scheme: 'https', host: 'gcore.jsdelivr.net', path: path),
-    Uri(scheme: 'https', host: 'fastly.jsdelivr.net', path: path),
-    Uri(scheme: 'https', host: 'cdn.jsdelivr.net', path: path),
-  ];
+  return const [];
 }
 
 /// Fast 64-bit FNV-1a + length fingerprint for change detection without extra deps.

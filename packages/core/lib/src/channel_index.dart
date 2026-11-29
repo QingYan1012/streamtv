@@ -70,15 +70,23 @@ final _qualityCn = RegExp('超高清|全高清|超蓝光|蓝光|超清|标清|�
 /// 频道页的「同名合并」和播放失败时的换源候选都用这一个口径：两处一个宽松一个严格，
 /// 就会出现「列表里并成一行，点开换源却说没有候选」。
 /// 台名里的频道身份词（综合、财经、军事…）不参与合并，那些是不同的台。
-final _cctvNumbered = RegExp(r'^(cctv\d+\+?)[\u4e00-\u9fff]+$');
+final _cctv4k8k = RegExp(r'\bcctv[\s\-_]*(4k|8k)\b', caseSensitive: false);
+final _cctvDomesticSuffix = RegExp(
+    r'^(cctv\d+\+?)(?:综合|财经|综艺|中文国际|体育赛事|体育|电影|国防军事|军事农业|电视剧|纪录|科教|戏曲|社会与法|新闻|少儿|音乐|奥林匹克|农业农村)$');
 
 String channelMergeKey(String name) {
+  // CCTV-4K / CCTV-8K 里的 4K/8K 是频道本身编号，不能当成清晰度后缀摘掉，
+  // 否则 CCTV-4K 和 CCTV-8K 都会退化成 `cctv` 并在一起。
+  final cctvUltra = _cctv4k8k.firstMatch(name);
+  if (cctvUltra != null) {
+    return 'cctv${cctvUltra.group(1)!.toLowerCase()}';
+  }
   final stripped =
       normalizeChannelName(_coreForMatch(name).replaceAll(_qualityCn, ' '));
   // 整个台名就是一枚清晰度字样（`4K`、`高清`）时退回不摘字的键：
   // 否则这些台全并成一组，界面上成了「一个 4K 台管着十几路不相干的地址」。
   if (stripped.isEmpty) return normalizeChannelName(name);
-  final cctv = _cctvNumbered.firstMatch(stripped);
+  final cctv = _cctvDomesticSuffix.firstMatch(stripped);
   return cctv != null ? cctv.group(1)! : stripped;
 }
 
