@@ -1,0 +1,18 @@
+#EXTM3U x-tvg-url="https://epg.example.test/pp.xml.gz,https://epg.example.test/xml" catchup="append" catchup-source="?playseek=${(b)yyyyMMddHHmmss}-${(e)yyyyMMddHHmmss}"
+#EXT-X-APP APTV
+#EXT-X-APTV-TYPE remote
+#EXT-X-SUB-URL https://mirror.example.test/https://origin.example.test/list.m3u
+
+#EXTINF:-1 tvg-id="TEST1" tvg-name="测试一套" tvg-logo="https://logo.example.test/1.png" group-title="测试IP",测试一号
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8
+#EXTINF:-1 tvg-id="TEST2" http-user-agent="TestUA/1.0" http-header="Referer=https://ref.example.test/" group-title="测试IP",测试二号
+http://origin.example.test/live/test2.ts
+#EXTVLCOPT:http-user-agent=VlcUA/2.0
+http://origin.example.test/live/test3.ts
+#EXTINF:-1 tvg-id="TEST4" group-title="回看" catchup="append" catchup-source="?playseek=${(b)utc}-${(e)utc}" catchup-max="48",测试四号
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8
+#EXTINF:-1 group-title="相对地址",本地相对
+sub/relative.m3u8
+#EXTINF:3600 tvg-id="VOD1" group-title="点播",大雄兔
+https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4
+#EXTINF:-1 group-title="悬挂",这一条没有地址

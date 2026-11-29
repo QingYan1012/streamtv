@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tv source-info-name="example">
+  <site url="https://example.test">
+    <icon src="https://example.test/logo.png"/>
+    <channel id="TEST1"/>
+  </site>
+  <channel id="TEST1">
+    <display-name lang="en">Test One</display-name>
+    <display-name>测试一号</display-name>
+    <icon src="https://logo.example.test/1.png"/>
+  </channel>
+  <programme start="20261018060000 +0800" stop="20261018070000 +0800" channel="TEST1">
+    <title lang="zh">早新闻</title>
+    <desc lang="zh">整点播报</desc>
+    <category lang="zh">新闻</category>
+  </programme>
+  <programme start="20261018070000 +0800" stop="20261018090000 +0800" channel="TEST1">
+    <title lang="en">Documentary</title>
+    <title lang="zh">纪录片</title>
+  </programme>
+  <programme start="20261018090000 +0800" stop="20261018100000 +0800" channel="UNKNOWN">
+    <title>未登记频道</title>
+  </programme>
+  <programme start="20261018100000 +0800" stop="20261018110000 +0800" channel="TEST1"/>
+</tv>

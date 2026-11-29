@@ -1,0 +1,42 @@
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+app/build/
+packages/core/build/
+
+# Gradle / Android
+.gradle/
+.gradle-user-home/
+*.apk
+*.aab
+*.ap_
+
+# Native / Toolchain / Cache
+.native-cache/
+toolchain-tmp/
+.vendor-src/
+*.zip
+*.exe
+*.dll
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Debug captures & temporary logs
+app/tool/*.png
+app/tool/*.txt
+packages/core/*.txt
+packages/core/*.log
+backup/
+
+# User runtime playlists & sources (kept in separate streamtv-sources repo)
+playlists/
+sources/
+

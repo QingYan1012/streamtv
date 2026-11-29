@@ -1,0 +1,13 @@
+name: streamtv_core
+description: Platform-independent M3U/XMLTV parsing, catchup and request-header logic for the StreamTV player.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  xml: ^6.5.0
+
+dev_dependencies:
+  test: ^1.25.0

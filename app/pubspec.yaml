@@ -1,0 +1,63 @@
+name: streamtv
+description: 跨平台 M3U / IPTV 播放器（Android、Windows、Linux）
+publish_to: none
+version: 0.1.30+31
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  streamtv_core:
+    path: ../packages/core
+
+  # 播放：三端统一用 libmpv，逐流注入 http 头
+  media_kit: ^1.1.11
+  media_kit_video: ^1.2.5
+  media_kit_libs_video: ^1.0.5
+
+  # 存储
+  sqlite3: ^2.4.6
+  sqlite3_flutter_libs: ^0.5.24
+  path_provider: ^2.1.4
+
+  # DLNA：解析设备描述与 AVTransport 的 SOAP 控制
+  xml: ^6.5.0
+
+  # 应用锁：PIN 只落盐与 SHA-256，不存明文
+  crypto: ^3.0.7
+
+  # 台标与预览图缓存
+  cached_network_image: ^3.4.1
+  zxing2: ^0.2.4
+  image: ^4.12.0
+  file_picker: ^13.1.0
+  flutter_lucide: ^1.59.0
+  window_manager: ^0.5.2
+  win32: ^6.4.0
+  ffi: ^2.2.0
+  # 6.1.5 的 Windows 实现在进程退出时会卡在 exit() 或带 0xC000041D 崩掉；
+  # 0.7.0-beta.3 里才带上 WebViewEnvironment 释放与关闭流程的修复。
+  flutter_inappwebview: 6.2.0-beta.3
+  url_launcher: 6.3.3
+  material_symbols_icons: ^4.2960.0
+  battery_plus: ^7.1.2
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+
+  # 全应用正文与标题统一用思源黑体（SIL OFL，允许随应用分发）：
+  # 西文字体（Segoe 等）没有中文字形，中文靠系统逐字回退，不同位置回退
+  # 不到同一个字体就会整页混排不一致。打包字体让三端渲染完全一致。
+  fonts:
+    - family: SourceHanSansSC
+      fonts:
+        - asset: assets/fonts/SourceHanSansSC-Regular.otf
+          weight: 400
+        - asset: assets/fonts/SourceHanSansSC-Bold.otf
+          weight: 700
