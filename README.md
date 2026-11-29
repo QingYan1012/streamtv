@@ -13,13 +13,13 @@
 ## 界面预览
 
 ### 首页（影院级焦点横幅 + 快速选台 + 继续观看）
-![StreamTV 首页](docs/screenshots/home.png)
+![StreamTV 首页](docs/screenshots/v0130_home.png)
 
 ### 频道墙（同频道多路合并 + 实时节目单进度 + 悬浮迷你播放器）
-![StreamTV 频道墙](docs/screenshots/channels.png)
+![StreamTV 频道墙](docs/screenshots/v0130_channels.png)
 
 ### 订阅源管理（自动巡检 + 本机脚本服务 + 状态指示）
-![StreamTV 订阅源](docs/screenshots/sources.png)
+![StreamTV 订阅源](docs/screenshots/v0130_sources.png)
 
 ---
 
