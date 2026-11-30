@@ -17,6 +17,7 @@ class ChannelThumb extends StatefulWidget {
     required this.channel,
     required this.headers,
     required this.livePreview,
+    this.logoCandidates = const [],
     this.width = 128,
     this.height = 72,
   });
@@ -25,6 +26,7 @@ class ChannelThumb extends StatefulWidget {
   final StreamChannel channel;
   final Map<String, String> headers;
   final bool livePreview;
+  final List<String> logoCandidates;
   final double width;
   final double height;
 
@@ -59,7 +61,8 @@ class _ChannelThumbState extends State<ChannelThumb> {
   @override
   void didUpdateWidget(ChannelThumb oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.channel.logo != widget.channel.logo) {
+    if (oldWidget.channel.logo != widget.channel.logo ||
+        oldWidget.logoCandidates.length != widget.logoCandidates.length) {
       _logoDefer?.cancel();
       _logoReady = false;
       _scheduleLogoLoad();
@@ -73,11 +76,20 @@ class _ChannelThumbState extends State<ChannelThumb> {
     }
   }
 
-  void _scheduleLogoLoad() {
-    final logo = widget.channel.logo;
-    if (logo == null || logo.isEmpty || _failedLogos.contains(logo)) {
-      return;
+  String? _activeLogo() {
+    for (final url in widget.logoCandidates) {
+      if (url.isNotEmpty && !_failedLogos.contains(url)) return url;
     }
+    final single = widget.channel.logo;
+    if (single != null && single.isNotEmpty && !_failedLogos.contains(single)) {
+      return single;
+    }
+    return null;
+  }
+
+  void _scheduleLogoLoad() {
+    final logo = _activeLogo();
+    if (logo == null) return;
     if (!Scrollable.recommendDeferredLoadingForContext(context)) {
       _logoReady = true;
       return;
@@ -90,9 +102,14 @@ class _ChannelThumbState extends State<ChannelThumb> {
     });
   }
 
-  static void _markLogoFailed(String url) {
+  void _markLogoFailed(String url) {
     if (_failedLogos.length > 4000) _failedLogos.clear();
     _failedLogos.add(url);
+    if (_activeLogo() != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    }
   }
 
   Future<void> _request() async {
@@ -125,9 +142,9 @@ class _ChannelThumbState extends State<ChannelThumb> {
   @override
   Widget build(BuildContext context) {
     final shot = _shot;
-    final logo = widget.channel.logo;
-    final hasLogo =
-        logo != null && logo.isNotEmpty && !_failedLogos.contains(logo);
+    final logo = _activeLogo();
+    final hasLogo = logo != null;
+    const logoHeaders = {'User-Agent': 'Mozilla/5.0'};
     return RepaintBoundary(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(Fluent.radiusCard),
@@ -144,7 +161,7 @@ class _ChannelThumbState extends State<ChannelThumb> {
                 else if (hasLogo && _logoReady)
                   CachedNetworkImage(
                     imageUrl: logo,
-                    memCacheWidth: 96,
+                    httpHeaders: logoHeaders,
                     memCacheHeight: 96,
                     filterQuality: FilterQuality.low,
                     fadeInDuration: Duration.zero,
@@ -178,8 +195,8 @@ class _ChannelThumbState extends State<ChannelThumb> {
                             padding: const EdgeInsets.all(2),
                             child: CachedNetworkImage(
                               imageUrl: logo,
-                              memCacheWidth: 64,
-                              memCacheHeight: 64,
+                              httpHeaders: logoHeaders,
+                              memCacheHeight: 48,
                               filterQuality: FilterQuality.low,
                               fadeInDuration: Duration.zero,
                               fadeOutDuration: Duration.zero,

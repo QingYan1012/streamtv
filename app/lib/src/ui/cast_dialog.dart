@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../cast/dlna.dart';
+import '../i18n.dart';
 
 Future<void> showCastDialog(
   BuildContext context, {
@@ -159,7 +160,9 @@ class _CastDialogState extends State<_CastDialog> {
     await Clipboard.setData(ClipboardData(text: raw));
     if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      const SnackBar(content: Text('原始响应已复制'), duration: Duration(seconds: 2)),
+      SnackBar(
+          content: Text(context.t('原始响应已复制')),
+          duration: const Duration(seconds: 2)),
     );
   }
 
@@ -192,13 +195,15 @@ class _CastDialogState extends State<_CastDialog> {
                   children: [
                     if (widget.headers.isNotEmpty) _headerWarning(),
                     if (_active != null) _activeBox(),
-                    _sectionTitle('局域网渲染设备', trailing: _refreshButton()),
+                    _sectionTitle(context.t('局域网渲染设备'),
+                        trailing: _refreshButton()),
                     _deviceSection(),
                     if (_result != null) _resultSection(),
                     if (_actionError != null && _result == null)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 10),
-                        child: Text('投屏失败', style: TextStyle(color: _red)),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Text(context.t('投屏失败'),
+                            style: const TextStyle(color: _red)),
                       ),
                   ],
                 ),
@@ -227,8 +232,8 @@ class _CastDialogState extends State<_CastDialog> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('投屏到电视',
-                    style: TextStyle(
+                Text(context.t('投屏到电视'),
+                    style: const TextStyle(
                         color: Colors.white,
                         fontSize: 18,
                         fontWeight: FontWeight.w700)),
@@ -241,7 +246,7 @@ class _CastDialogState extends State<_CastDialog> {
             ),
           ),
           IconButton(
-            tooltip: '关闭',
+            tooltip: context.t('关闭'),
             onPressed: () => Navigator.of(context).pop(),
             icon: const Icon(LucideIcons.x, color: Color(0xCCFFFFFF), size: 20),
           ),
@@ -252,8 +257,9 @@ class _CastDialogState extends State<_CastDialog> {
 
   Widget _headerWarning() {
     final names = widget.headers.keys.take(4).join(' / ');
-    final suffix =
-        widget.headers.length > 4 ? ' 等 ${widget.headers.length} 项' : '';
+    final suffix = widget.headers.length > 4
+        ? context.t(' 等 {count} 项', {'count': widget.headers.length})
+        : '';
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -269,8 +275,9 @@ class _CastDialogState extends State<_CastDialog> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              '这一路带有自定义请求头（$names$suffix）。DLNA 设备只会拿到地址，'
-              '不会带上这些头；若电视黑屏或报错，请换一路免鉴权的源再投。',
+              context.t(
+                  '这一路带有自定义请求头（{names}{suffix}）。DLNA 设备只会拿到地址，不会带上这些头；若电视黑屏或报错，请换一路免鉴权的源再投。',
+                  {'names': names, 'suffix': suffix}),
               style:
                   const TextStyle(color: _amber, fontSize: 11.5, height: 1.45),
             ),
@@ -298,13 +305,14 @@ class _CastDialogState extends State<_CastDialog> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('正在投屏到 ${device.name}',
+                Text(context.t('正在投屏到 {name}', {'name': device.name}),
                     style: const TextStyle(
                         color: Colors.white,
                         fontSize: 13,
                         fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
-                Text('${device.host} · 本机已暂停播放',
+                Text(
+                    context.t('{host} · 本机已暂停播放', {'host': device.host}),
                     style: const TextStyle(color: _dim, fontSize: 11)),
               ],
             ),
@@ -318,7 +326,7 @@ class _CastDialogState extends State<_CastDialog> {
             TextButton(
               onPressed: () => unawaited(_stop()),
               style: TextButton.styleFrom(foregroundColor: _red),
-              child: const Text('停止投屏'),
+              child: Text(context.t('停止投屏')),
             ),
         ],
       ),
@@ -327,7 +335,7 @@ class _CastDialogState extends State<_CastDialog> {
 
   Widget _refreshButton() {
     return IconButton(
-      tooltip: '重新搜索',
+      tooltip: context.t('重新搜索'),
       visualDensity: VisualDensity.compact,
       onPressed: _searching ? null : () => unawaited(_search()),
       icon: _searching
@@ -359,18 +367,18 @@ class _CastDialogState extends State<_CastDialog> {
 
   Widget _deviceSection() {
     if (_searching) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 18),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 18),
         child: Row(
           children: [
-            SizedBox(
+            const SizedBox(
                 width: 20,
                 height: 20,
                 child: CircularProgressIndicator(strokeWidth: 2.2)),
-            SizedBox(width: 12),
+            const SizedBox(width: 12),
             Expanded(
-              child: Text('正在搜索 MediaRenderer（发出 M-SEARCH 后等 3 秒）…',
-                  style: TextStyle(color: _dim, fontSize: 11.5)),
+              child: Text(context.t('正在搜索 MediaRenderer（发出 M-SEARCH 后等 3 秒）…'),
+                  style: const TextStyle(color: _dim, fontSize: 11.5)),
             ),
           ],
         ),
@@ -379,7 +387,8 @@ class _CastDialogState extends State<_CastDialog> {
     if (_discoveryError != null) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Text('搜索失败：$_discoveryError',
+        child: Text(
+            context.t('搜索失败：{error}', {'error': _discoveryError}),
             style: const TextStyle(color: _amber, fontSize: 11.5)),
       );
     }
@@ -392,10 +401,10 @@ class _CastDialogState extends State<_CastDialog> {
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: const Color(0x1AFFFFFF)),
         ),
-        child: const Text(
-          '没有找到可投屏的设备。确认电视 / 盒子与本机在同一网段，'
-          '并在电视上打开「投屏接收」或「DLNA 渲染器」后再刷新。',
-          style: TextStyle(color: _dim, fontSize: 11.5, height: 1.5),
+        child: Text(
+          context.t(
+              '没有找到可投屏的设备。确认电视 / 盒子与本机在同一网段，并在电视上打开「投屏接收」或「DLNA 渲染器」后再刷新。'),
+          style: const TextStyle(color: _dim, fontSize: 11.5, height: 1.5),
         ),
       );
     }
@@ -454,8 +463,8 @@ class _CastDialogState extends State<_CastDialog> {
                               ),
                               if (!device.canCast) ...[
                                 const SizedBox(width: 8),
-                                const Text('不可投屏',
-                                    style: TextStyle(
+                                Text(context.t('不可投屏'),
+                                    style: const TextStyle(
                                         color: _amber, fontSize: 10.5)),
                               ],
                             ],
@@ -489,7 +498,9 @@ class _CastDialogState extends State<_CastDialog> {
                       ),
                     ),
                     IconButton(
-                      tooltip: expanded ? '收起原始报文' : '原始发现与描述报文',
+                      tooltip: expanded
+                          ? context.t('收起原始报文')
+                          : context.t('原始发现与描述报文'),
                       visualDensity: VisualDensity.compact,
                       onPressed: () => setState(
                           () => _expandedRawId = expanded ? null : device.id),
@@ -560,8 +571,12 @@ class _CastDialogState extends State<_CastDialog> {
               Expanded(
                 child: Text(
                   ok
-                      ? '投递成功 · ${result.summary}'
-                      : '投递失败 · ${result.error ?? result.fault ?? result.summary}',
+                      ? context.t('投递成功 · {summary}',
+                          {'summary': result.summary})
+                      : context.t('投递失败 · {detail}', {
+                          'detail':
+                              result.error ?? result.fault ?? result.summary,
+                        }),
                   style: TextStyle(
                       color: ok ? Colors.white : _red,
                       fontSize: 12,
@@ -569,7 +584,7 @@ class _CastDialogState extends State<_CastDialog> {
                 ),
               ),
               IconButton(
-                tooltip: '复制原始响应',
+                tooltip: context.t('复制原始响应'),
                 visualDensity: VisualDensity.compact,
                 onPressed:
                     result.raw.isEmpty ? null : () => unawaited(_copyRaw()),
@@ -592,16 +607,16 @@ class _CastDialogState extends State<_CastDialog> {
       padding: const EdgeInsets.fromLTRB(20, 8, 12, 8),
       child: Row(
         children: [
-          const Expanded(
+          Expanded(
             child: Text(
-              'SSDP 发现 · 投屏后本机暂停播放，停止投屏时恢复',
-              style: TextStyle(color: Color(0x66FFFFFF), fontSize: 10.5),
+              context.t('SSDP 发现 · 投屏后本机暂停播放，停止投屏时恢复'),
+              style: const TextStyle(color: Color(0x66FFFFFF), fontSize: 10.5),
             ),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
             style: TextButton.styleFrom(foregroundColor: Colors.white),
-            child: const Text('关闭'),
+            child: Text(context.t('关闭')),
           ),
         ],
       ),

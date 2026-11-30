@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../app_state.dart';
+import '../i18n.dart';
 import 'brand_logo.dart';
 import 'fluent.dart';
 import 'format.dart';
@@ -145,7 +146,9 @@ class _HeroSpotlight extends StatelessWidget {
                       const StreamTvLogo(size: 16),
                       const SizedBox(width: 6),
                       Text(
-                        hasChannels ? '媒体库已就绪' : '欢迎使用 StreamTV',
+                        hasChannels
+                            ? context.t('媒体库已就绪')
+                            : context.t('欢迎使用 StreamTV'),
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
@@ -158,8 +161,9 @@ class _HeroSpotlight extends StatelessWidget {
                 const SizedBox(height: 12),
                 Text(
                   hasChannels
-                      ? '准备就绪 · ${state.channels.length} 个直播频道'
-                      : '打造你的跨平台专属电视中心',
+                      ? context.t('准备就绪 · {count} 个直播频道',
+                          {'count': state.channels.length})
+                      : context.t('打造你的跨平台专属电视中心'),
                   style: theme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.2,
@@ -168,8 +172,8 @@ class _HeroSpotlight extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   hasChannels
-                      ? '支持 M3U/IPTV 订阅、XMLTV 节目单、7 天回看、多路自动换源与 DLNA 投屏。'
-                      : '先添加 M3U 订阅地址、扫描二维码或接入 GitHub 仓库源，即刻开启高清直播体验。',
+                      ? context.t('支持 M3U/IPTV 订阅、XMLTV 节目单、7 天回看、多路自动换源与 DLNA 投屏。')
+                      : context.t('先添加 M3U 订阅地址、扫描二维码或接入 GitHub 仓库源，即刻开启高清直播体验。'),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                     height: 1.45,
@@ -189,18 +193,18 @@ class _HeroSpotlight extends StatelessWidget {
                       if (context.mounted) onOpenPlayer();
                     },
                     icon: const Icon(LucideIcons.play, size: 17),
-                    label: const Text('立即播放'),
+                    label: Text(context.t('立即播放')),
                   )
                 else
                   FilledButton.icon(
                     onPressed: () => go(HomeTarget.sources),
                     icon: const Icon(LucideIcons.plus, size: 17),
-                    label: const Text('添加订阅源'),
+                    label: Text(context.t('添加订阅源')),
                   ),
                 OutlinedButton.icon(
                   onPressed: () => go(HomeTarget.channels),
                   icon: const Icon(LucideIcons.layout_grid, size: 16),
-                  label: const Text('浏览频道墙'),
+                  label: Text(context.t('浏览频道墙')),
                 ),
               ],
             );
@@ -319,7 +323,7 @@ class _HeroSpotlight extends StatelessWidget {
                         ),
                         const SizedBox(width: 5),
                         Text(
-                          state.playback.isLive ? 'LIVE' : '点播',
+                          state.playback.isLive ? 'LIVE' : context.t('点播'),
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w700,
@@ -337,8 +341,8 @@ class _HeroSpotlight extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 current != null
-                    ? '正在播：${current.title}'
-                    : (info.isEmpty ? '实时流媒体播放中' : info.summary),
+                    ? context.t('正在播：{title}', {'title': current.title})
+                    : (info.isEmpty ? context.t('实时流媒体播放中') : info.summary),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodyMedium?.copyWith(
@@ -366,7 +370,9 @@ class _HeroSpotlight extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               IconButton.filledTonal(
-                tooltip: state.playback.isPlaying ? '暂停' : '继续',
+                tooltip: state.playback.isPlaying
+                    ? context.t('暂停')
+                    : context.t('继续'),
                 onPressed: () => state.playback.isPlaying
                     ? state.playback.pause()
                     : state.playback.resume(),
@@ -378,14 +384,14 @@ class _HeroSpotlight extends StatelessWidget {
                 ),
               ),
               IconButton.outlined(
-                tooltip: '停止播放',
+                tooltip: context.t('停止播放'),
                 onPressed: state.stopPlayback,
                 icon: const Icon(LucideIcons.square_stop, size: 18),
               ),
               FilledButton.icon(
                 onPressed: onOpenPlayer,
                 icon: const Icon(LucideIcons.expand, size: 16),
-                label: const Text('全屏观看'),
+                label: Text(context.t('全屏观看')),
               ),
             ],
           );
@@ -441,10 +447,10 @@ class _ChannelShelf extends StatelessWidget {
     if (items.isEmpty) return const SizedBox.shrink();
 
     return _Section(
-      title: hasFavs ? '我的收藏' : '快速选台',
+      title: hasFavs ? context.t('我的收藏') : context.t('快速选台'),
       trailing: TextButton(
         onPressed: () => go(HomeTarget.channels),
-        child: const Text('全部频道'),
+        child: Text(context.t('全部频道')),
       ),
       child: SizedBox(
         height: 118,
@@ -571,7 +577,7 @@ class _QuickChannelCardState extends State<_QuickChannelCard> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  epg?.title ?? (item.channel.group ?? '直播频道'),
+                  epg?.title ?? (item.channel.group ?? context.t('直播频道')),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(
@@ -599,21 +605,21 @@ class _RecentWatching extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = _dedupedHistory(state.history).take(10).toList(growable: false);
     return _Section(
-      title: '最近观看',
+      title: context.t('最近观看'),
       trailing: items.isEmpty
           ? null
           : TextButton(
               onPressed: () => _showHistorySheet(context, state),
-              child: const Text('查看全部')),
+              child: Text(context.t('查看全部'))),
       child: items.isEmpty
           ? _Hint(
               icon: LucideIcons.rotate_ccw_clock,
-              text: '播过的频道、回看或点播内容会出现在这里，点一下接着上次位置继续。',
+              text: context.t('播过的频道、回看或点播内容会出现在这里，点一下接着上次位置继续。'),
               action: state.channels.isEmpty
                   ? null
                   : TextButton(
                       onPressed: () => go(HomeTarget.channels),
-                      child: const Text('去挑一台')),
+                      child: Text(context.t('去挑一台'))),
             )
           : SizedBox(
               height: 132,
@@ -658,7 +664,7 @@ Future<void> _showHistorySheet(BuildContext context, AppState state) {
             child: Row(
               children: [
                 Text(
-                  '全部播放记录',
+                  sheetContext.t('全部播放记录'),
                   style: Theme.of(sheetContext)
                       .textTheme
                       .titleMedium
@@ -666,7 +672,7 @@ Future<void> _showHistorySheet(BuildContext context, AppState state) {
                 ),
                 const Spacer(),
                 IconButton(
-                  tooltip: '关闭',
+                  tooltip: sheetContext.t('关闭'),
                   onPressed: () => Navigator.of(sheetContext).pop(),
                   icon: const Icon(LucideIcons.x),
                 ),
@@ -777,17 +783,19 @@ class _LibraryStats extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tiles = <_StatTile>[
-      _StatTile('订阅源', state.sources.length, LucideIcons.database,
+      _StatTile(context.t('订阅源'), state.sources.length, LucideIcons.database,
           const Color(0xFF38BDF8), () => go(HomeTarget.sources)),
-      _StatTile('频道', state.channels.length, LucideIcons.tv,
+      _StatTile(context.t('频道'), state.channels.length, LucideIcons.tv,
           const Color(0xFF818CF8), () => go(HomeTarget.channels)),
-      _StatTile('播放记录', state.history.length, LucideIcons.rotate_ccw_clock,
-          const Color(0xFF34D399), () => _showHistorySheet(context, state)),
-      _StatTile('节目单', state.epg.programmeCount, LucideIcons.calendar_days,
-          const Color(0xFFFBBF24), () => go(HomeTarget.guide)),
+      _StatTile(context.t('播放记录'), state.history.length,
+          LucideIcons.rotate_ccw_clock, const Color(0xFF34D399),
+          () => _showHistorySheet(context, state)),
+      _StatTile(context.t('节目单'), state.epg.programmeCount,
+          LucideIcons.calendar_days, const Color(0xFFFBBF24),
+          () => go(HomeTarget.guide)),
     ];
     return _Section(
-      title: '媒体库概览',
+      title: context.t('媒体库概览'),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final columns = (constraints.maxWidth / 196).floor().clamp(2, 6);
@@ -880,10 +888,10 @@ class _QuickActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final fetched = state.epgFetchedAt;
     return _Section(
-      title: '常用动作',
+      title: context.t('常用动作'),
       trailing: fetched == null
           ? null
-          : Text('节目单更新于 ${formatClock(fetched)}',
+          : Text(context.t('节目单更新于 {time}', {'time': formatClock(fetched)}),
               style: Theme.of(context).textTheme.bodySmall),
       child: Wrap(
         spacing: Fluent.gapSm,
@@ -892,17 +900,17 @@ class _QuickActions extends StatelessWidget {
           FilledButton.tonalIcon(
             onPressed: state.busy ? null : state.refreshAll,
             icon: const Icon(LucideIcons.refresh_cw, size: 16),
-            label: const Text('刷新全部源'),
+            label: Text(context.t('刷新全部源')),
           ),
           FilledButton.tonalIcon(
             onPressed: state.busy ? null : state.refreshEpg,
             icon: const Icon(LucideIcons.calendar_search, size: 16),
-            label: const Text('抓取节目单'),
+            label: Text(context.t('抓取节目单')),
           ),
           OutlinedButton.icon(
             onPressed: () => go(HomeTarget.settings),
             icon: const Icon(LucideIcons.sliders_horizontal, size: 16),
-            label: const Text('设置'),
+            label: Text(context.t('设置')),
           ),
         ],
       ),

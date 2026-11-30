@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/rendering.dart' show RenderBox, RenderRepaintBoundary;
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:material_symbols_icons/material_symbols_icons.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:path_provider/path_provider.dart';
@@ -12,6 +13,7 @@ import 'package:streamtv_core/streamtv_core.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'src/app_state.dart';
+import 'src/i18n.dart';
 import 'src/playback/preview_service.dart';
 import 'src/selftest.dart';
 import 'src/storage/app_database.dart';
@@ -44,11 +46,14 @@ Future<void> main() async {
     loader: PlaylistLoader(),
     previews: PreviewService(),
   );
-  await state.bootstrap();
+  final backup = (Platform.environment['STREAMTV_BACKUP'] ?? '').trim();
+  final demoTarget =
+      (Platform.environment['STREAMTV_DEMO_PLAYER'] ?? '').trim();
+  await state.bootstrap(
+      deferChannels: backup.isEmpty && demoTarget.isEmpty);
   // 取证入口：配置备份的导出与导入两条路各跑一次，结果落成文件，不起界面。
   // 值形如 `out:<json>`（把当前库导出去）、`in:<json>`（把这份备份导进当前库），
   // 再加 `-noheaders` 后缀表示不带请求头（Cookie 那类凭据默认就该留在本机）。
-  final backup = (Platform.environment['STREAMTV_BACKUP'] ?? '').trim();
   if (backup.isNotEmpty) {
     final sep = backup.indexOf(':');
     final mode = sep < 0 ? backup : backup.substring(0, sep);
@@ -83,8 +88,6 @@ Future<void> main() async {
 
   // 取证入口：给了本地视频路径或 `channel:<序号>` 就跳过主界面直接进播放页，便于截图核对控制层排版。
   // 起界面在先——libmpv 的打开事件要跑在引擎的事件循环里。
-  final demoTarget =
-      (Platform.environment['STREAMTV_DEMO_PLAYER'] ?? '').trim();
   if (demoTarget.isNotEmpty) {
     runApp(StreamTvApp(
         state: state, shotPrefix: _uiShotPrefix(), demoPlayer: demoTarget));
@@ -273,6 +276,7 @@ class _StreamTvAppState extends State<StreamTvApp> with WidgetsBindingObserver {
                 accent: widget.state.accentColor),
             themeMode: AppTheme.mode(widget.state.themeMode),
             locale: widget.state.effectiveLocale,
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
             supportedLocales: const [
               Locale('zh'),
               Locale('en'),
@@ -281,10 +285,13 @@ class _StreamTvAppState extends State<StreamTvApp> with WidgetsBindingObserver {
             ],
             // 聚焦框与壁纸盖在 Navigator 之上：播放页和弹层里的焦点控件才框得到。
             // 壁纸单独一层是因为影音基调把底色让成了透明，全靠它铺背景。
-            builder: (context, child) => AppLockHost(
-              state: widget.state,
-              child: DpadFocusLayer(
-                child: AppBackground(child: child ?? const SizedBox.shrink()),
+            builder: (context, child) => AppStringsScope(
+              strings: widget.state.strings,
+              child: AppLockHost(
+                state: widget.state,
+                child: DpadFocusLayer(
+                  child: AppBackground(child: child ?? const SizedBox.shrink()),
+                ),
               ),
             ),
             home: widget.demoPlayer == null

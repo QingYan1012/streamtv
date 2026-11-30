@@ -4,6 +4,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:streamtv_core/streamtv_core.dart';
 
 import '../app_state.dart';
+import '../i18n.dart';
 import 'fluent.dart';
 import 'image_import.dart';
 import 'index_search.dart';
@@ -31,24 +32,24 @@ class SourcesPage extends StatelessWidget {
                   FilledButton.icon(
                     onPressed: () => _showSourceForm(context, state),
                     icon: const Icon(LucideIcons.plus, size: 18),
-                    label: const Text('添加源'),
+                    label: Text(context.t('添加源')),
                   ),
                   OutlinedButton.icon(
                     onPressed: () => showIndexSearch(context, state),
                     icon: const Icon(LucideIcons.radar, size: 18),
-                    label: const Text('按台名搜源'),
+                    label: Text(context.t('按台名搜源')),
                   ),
                   OutlinedButton.icon(
                     onPressed: state.busy || state.sources.isEmpty
                         ? null
                         : state.refreshAll,
                     icon: const Icon(LucideIcons.rotate_cw, size: 18),
-                    label: const Text('全部刷新'),
+                    label: Text(context.t('全部刷新')),
                   ),
                   OutlinedButton.icon(
                     onPressed: state.busy ? null : state.refreshEpg,
                     icon: const Icon(LucideIcons.calendar_search, size: 18),
-                    label: const Text('抓节目单'),
+                    label: Text(context.t('抓节目单')),
                   ),
                   OutlinedButton.icon(
                     onPressed: state.sources.isEmpty && !state.isCheckingSources
@@ -60,8 +61,11 @@ class SourcesPage extends StatelessWidget {
                             : LucideIcons.siren,
                         size: 18),
                     label: Text(state.isCheckingSources
-                        ? '停止检测 ${state.checkedCount}/${state.checkTotal}'
-                        : '检测失效'),
+                        ? context.t('停止检测 {checked}/{total}', {
+                            'checked': state.checkedCount,
+                            'total': state.checkTotal,
+                          })
+                        : context.t('检测失效')),
                   ),
                 ],
               ),
@@ -141,8 +145,8 @@ class _SourceCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${source.url}\n$count 个频道'
-                '${source.headers.isEmpty ? '' : ' · ${source.headers.length} 个请求头'}',
+                '${source.url}\n${context.t('{count} 个频道', {'count': count})}'
+                '${source.headers.isEmpty ? '' : context.t(' · {count} 个请求头', {'count': source.headers.length})}',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall,
@@ -160,11 +164,13 @@ class _SourceCard extends StatelessWidget {
                 onChanged: (value) => state.setSourceEnabled(source, value)),
             PopupMenuButton<String>(
               icon: const Icon(LucideIcons.ellipsis_vertical, size: 20),
-              itemBuilder: (context) => const [
-                PopupMenuItem(value: 'check', child: Text('只检测这一源')),
-                PopupMenuItem(value: 'refresh', child: Text('拉取频道')),
-                PopupMenuItem(value: 'edit', child: Text('编辑')),
-                PopupMenuItem(value: 'delete', child: Text('删除')),
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                    value: 'check', child: Text(context.t('只检测这一源'))),
+                PopupMenuItem(
+                    value: 'refresh', child: Text(context.t('拉取频道'))),
+                PopupMenuItem(value: 'edit', child: Text(context.t('编辑'))),
+                PopupMenuItem(value: 'delete', child: Text(context.t('删除'))),
               ],
               onSelected: (value) async {
                 switch (value) {
@@ -179,8 +185,10 @@ class _SourceCard extends StatelessWidget {
                     if (!context.mounted) return;
                     if (added != null) {
                       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text(
-                              '「${sourceLabel(source.url, title: source.title)}」共 $added 个频道')));
+                          content: Text(context.t('「{label}」共 {count} 个频道', {
+                        'label': sourceLabel(source.url, title: source.title),
+                        'count': added,
+                      }))));
                     }
                   case 'edit':
                     await _showSourceForm(context, state, existing: source);
@@ -203,8 +211,14 @@ class _SourceCard extends StatelessWidget {
     if (health == null) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(health.ok == true
-            ? '「$label」正常，${health.channelTotal ?? 0} 个频道'
-            : '「$label」检测未通过：${health.error ?? '原因未知'}'),
+            ? context.t('「{label}」正常，{count} 个频道', {
+                'label': label,
+                'count': health.channelTotal ?? 0,
+              })
+            : context.t('「{label}」检测未通过：{error}', {
+                'label': label,
+                'error': health.error ?? context.t('原因未知'),
+              })),
         duration: const Duration(seconds: 6)));
   }
 
@@ -212,16 +226,16 @@ class _SourceCard extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('删除这个源？'),
-        content:
-            Text('${source.title ?? '未命名'}\n${source.url}\n\n它的频道与收藏记录会一并清掉。'),
+        title: Text(context.t('删除这个源？')),
+        content: Text(
+            '${source.title ?? context.t('未命名')}\n${source.url}\n\n${context.t('它的频道与收藏记录会一并清掉。')}'),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('取消')),
+              child: Text(context.t('取消'))),
           FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('删除')),
+              child: Text(context.t('删除'))),
         ],
       ),
     );
@@ -300,8 +314,14 @@ class _HealthLine extends StatelessWidget {
           Expanded(
             child: Text(
               ok
-                  ? '检测通过 · ${health.channelTotal ?? 0} 个频道$checked'
-                  : '失效：${health.error ?? '未知原因'}$checked',
+                  ? context.t('检测通过 · {count} 个频道{checked}', {
+                      'count': health.channelTotal ?? 0,
+                      'checked': checked,
+                    })
+                  : context.t('失效：{error}{checked}', {
+                      'error': health.error ?? context.t('未知原因'),
+                      'checked': checked,
+                    }),
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodySmall?.copyWith(color: color),
@@ -309,7 +329,7 @@ class _HealthLine extends StatelessWidget {
           ),
           if (!ok && source.enabled)
             _InlineLink(
-              label: '停用',
+              label: context.t('停用'),
               onPressed: () => state.setSourceEnabled(source, false),
             ),
         ],
@@ -354,8 +374,11 @@ class _EpgFootnote extends StatelessWidget {
       padding: const EdgeInsets.only(top: 4),
       child: Text(
         fetchedAt == null
-            ? '还没有抓过节目单：源里带 x-tvg-url 时点上面的「抓节目单」。'
-            : '节目单抓取于 ${SourcesPage._stamp(fetchedAt)}，共 ${state.epg.programmeCount} 条。',
+            ? context.t('还没有抓过节目单：源里带 x-tvg-url 时点上面的「抓节目单」。')
+            : context.t('节目单抓取于 {time}，共 {count} 条。', {
+                'time': SourcesPage._stamp(fetchedAt),
+                'count': state.epg.programmeCount,
+              }),
         style: theme.textTheme.bodySmall
             ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
       ),
@@ -385,10 +408,11 @@ class _EmptyState extends StatelessWidget {
             Icon(LucideIcons.cloud_download,
                 size: 40, color: theme.colorScheme.onSecondaryContainer),
             const SizedBox(height: 12),
-            Text('还没有订阅源', style: theme.textTheme.titleLarge),
+            Text(context.t('还没有订阅源'), style: theme.textTheme.titleLarge),
             const SizedBox(height: 6),
             Text(
-              '粘贴一个 m3u/m3u8 列表地址，也可以选本地的列表文件、.py/.php 脚本，\n或者直接从带二维码、带说明截图的图片里导入。',
+              context.t(
+                  '粘贴一个 m3u/m3u8 列表地址，也可以选本地的列表文件、.py/.php 脚本，\n或者直接从带二维码、带说明截图的图片里导入。'),
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
@@ -397,7 +421,7 @@ class _EmptyState extends StatelessWidget {
             FilledButton.icon(
                 onPressed: onAdd,
                 icon: const Icon(LucideIcons.plus, size: 18),
-                label: const Text('添加源')),
+                label: Text(context.t('添加源'))),
           ],
         ),
       ),
@@ -462,7 +486,7 @@ class _SourceFormState extends State<_SourceForm> {
     if (file == null || !mounted) return;
     final path = file.path;
     if (path == null) {
-      _toast('这个文件没有本地路径，手机上的内容提供者文件不能直接执行。');
+      _toast(context.t('这个文件没有本地路径，手机上的内容提供者文件不能直接执行。'));
       return;
     }
     setState(() => _url.text = Uri.file(path).toString());
@@ -484,13 +508,16 @@ class _SourceFormState extends State<_SourceForm> {
         }
       });
       _toast(
-        '用「${result.via}」识别到 ${result.parsed.urls.length} 个地址、'
-        '${result.parsed.headers.length} 个请求头，识别可能有错，请核对。',
+        context.t('用「{via}」识别到 {urls} 个地址、{headers} 个请求头，识别可能有错，请核对。', {
+          'via': result.via,
+          'urls': result.parsed.urls.length,
+          'headers': result.parsed.headers.length,
+        }),
       );
     } on ImageImportException catch (e) {
       _toast(e.message);
     } on Object catch (e) {
-      _toast('导入失败：$e');
+      _toast(context.t('导入失败：{error}', {'error': e}));
     } finally {
       if (mounted) setState(() => _busyImporting = false);
     }
@@ -505,7 +532,7 @@ class _SourceFormState extends State<_SourceForm> {
   Future<void> _autoName() async {
     final urlText = _url.text.trim();
     if (urlText.isEmpty) {
-      _toast('请先填列表地址');
+      _toast(context.t('请先填列表地址'));
       return;
     }
     setState(() => _busyNaming = true);
@@ -522,11 +549,13 @@ class _SourceFormState extends State<_SourceForm> {
     if (!mounted) return;
     final name = suggested;
     if (name == null) {
-      _toast('没取到名字：${failure ?? widget.state.error ?? '这个地址读不出播放列表'}');
+      _toast(context.t('没取到名字：{reason}', {
+        'reason': failure ?? widget.state.error ?? context.t('这个地址读不出播放列表'),
+      }));
       return;
     }
     setState(() => _title.text = name);
-    _toast('已取到名字：$name');
+    _toast(context.t('已取到名字：{name}', {'name': name}));
   }
 
   Future<void> _save() async {
@@ -542,7 +571,7 @@ class _SourceFormState extends State<_SourceForm> {
     }
     final urlText = _url.text.trim();
     if (urlText.isEmpty) {
-      _toast('请先填列表地址');
+      _toast(context.t('请先填列表地址'));
       return;
     }
     final scriptPath = _localScriptPath(urlText);
@@ -581,12 +610,22 @@ class _SourceFormState extends State<_SourceForm> {
     final label = sourceLabel(record.url, title: record.title);
     final count = state.channelCounts[record.id] ?? 0;
     if (count == 0) {
-      return '已加入「$label」，但没拉到频道：${state.error ?? '列表是空的'}';
+      return context.t('已加入「{label}」，但没拉到频道：{reason}', {
+        'label': label,
+        'reason': state.error ?? context.t('列表是空的'),
+      });
     }
     final programmes = state.epg.programmeCount;
     return programmes == 0
-        ? '已加入「$label」：$count 个频道；这个源没声明节目单地址，可在「节目单」页手动添加'
-        : '已加入「$label」：$count 个频道，节目单 $programmes 条';
+        ? context.t('已加入「{label}」：{count} 个频道；这个源没声明节目单地址，可在「节目单」页手动添加', {
+            'label': label,
+            'count': count,
+          })
+        : context.t('已加入「{label}」：{count} 个频道，节目单 {programmes} 条', {
+            'label': label,
+            'count': count,
+            'programmes': programmes,
+          });
   }
 
   /// 本地 `.py` / `.php` 才返回路径；远程地址与纯文本列表走正常添加。
@@ -603,24 +642,23 @@ class _SourceFormState extends State<_SourceForm> {
     return showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('这个脚本怎么跑？'),
+        title: Text(context.t('这个脚本怎么跑？')),
         content: Text(
-          '检测到 $name 自己启动了一个 HTTP 服务（不会跑完退出）。\n\n'
-          '「常驻服务」：应用把它当后台服务启动，起来后订阅它输出的播放列表，'
-          '界面会显示运行时长、端口和局域网地址。\n\n'
-          '「一次性执行」：每拉一次列表就跑一遍，等它输出结束；'
-          '服务型脚本这样跑会超时失败。',
+          context.t(
+            '检测到 {name} 自己启动了一个 HTTP 服务（不会跑完退出）。\n\n「常驻服务」：应用把它当后台服务启动，起来后订阅它输出的播放列表，界面会显示运行时长、端口和局域网地址。\n\n「一次性执行」：每拉一次列表就跑一遍，等它输出结束；服务型脚本这样跑会超时失败。',
+            {'name': name},
+          ),
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('取消')),
+              child: Text(context.t('取消'))),
           TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('仍要一次性执行')),
+              child: Text(context.t('仍要一次性执行'))),
           FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('登记为常驻服务')),
+              child: Text(context.t('登记为常驻服务'))),
         ],
       ),
     );
@@ -630,12 +668,13 @@ class _SourceFormState extends State<_SourceForm> {
     final record = await widget.state.services.register(path, label: title);
     if (!mounted) return;
     if (record == null) {
-      _toast(widget.state.services.registerError ?? '登记失败');
+      _toast(widget.state.services.registerError ?? context.t('登记失败'));
       return;
     }
     Navigator.of(context).pop();
-    _toast('已登记到「本机脚本服务」：${record.label}。'
-        '点它的「启动」，起来后订阅它输出的播放列表即可。');
+    _toast(context.t('已登记到「本机脚本服务」：{label}。点它的「启动」，起来后订阅它输出的播放列表即可。', {
+      'label': record.label,
+    }));
   }
 
   Future<bool> _confirmScriptExecution(String path) async {
@@ -643,18 +682,20 @@ class _SourceFormState extends State<_SourceForm> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('要执行本机脚本吗？'),
+        title: Text(context.t('要执行本机脚本吗？')),
         content: Text(
-          '地址\n$path\n\n拉取时会用本机 $kind 解释器执行它，再把输出当播放列表解析。'
-          '脚本能读你机器上的文件，请只在来源可信时继续。',
+          context.t(
+            '地址\n{path}\n\n拉取时会用本机 {kind} 解释器执行它，再把输出当播放列表解析。脚本能读你机器上的文件，请只在来源可信时继续。',
+            {'path': path, 'kind': kind},
+          ),
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('取消')),
+              child: Text(context.t('取消'))),
           FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('执行并拉取')),
+              child: Text(context.t('执行并拉取'))),
         ],
       ),
     );
@@ -674,7 +715,7 @@ class _SourceFormState extends State<_SourceForm> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(_isEditing ? '编辑源' : '添加源',
+            Text(_isEditing ? context.t('编辑源') : context.t('添加源'),
                 style: theme.textTheme.headlineSmall),
             const SizedBox(height: 16),
             TextField(
@@ -683,11 +724,11 @@ class _SourceFormState extends State<_SourceForm> {
               keyboardType: TextInputType.url,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                labelText: '列表地址',
+                labelText: context.t('列表地址'),
                 hintText: 'https://example.test/iptv.m3u',
                 helperText: _isEditing
-                    ? '编辑时不可改地址：频道按地址归属'
-                    : '也可以填本机 .m3u / .py / .php 文件路径',
+                    ? context.t('编辑时不可改地址：频道按地址归属')
+                    : context.t('也可以填本机 .m3u / .py / .php 文件路径'),
               ),
             ),
             if (!_isEditing)
@@ -700,7 +741,7 @@ class _SourceFormState extends State<_SourceForm> {
                     if (AppState.supportsLocalScripts)
                       ActionChip(
                         avatar: const Icon(LucideIcons.folder_open, size: 18),
-                        label: const Text('选本地文件或脚本'),
+                        label: Text(context.t('选本地文件或脚本')),
                         onPressed: _busyImporting ? null : _pickLocalFile,
                       ),
                     ActionChip(
@@ -711,7 +752,9 @@ class _SourceFormState extends State<_SourceForm> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(LucideIcons.image, size: 18),
-                      label: Text(_busyImporting ? '识别中…' : '从图片导入'),
+                      label: Text(_busyImporting
+                          ? context.t('识别中…')
+                          : context.t('从图片导入')),
                       onPressed: _busyImporting ? null : _importFromImage,
                     ),
                   ],
@@ -732,8 +775,8 @@ class _SourceFormState extends State<_SourceForm> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        '保存后会在本机执行这个脚本取列表；如果它自己起 HTTP 服务，'
-                        '保存时会先问你要不要改成常驻服务。',
+                        context.t(
+                            '保存后会在本机执行这个脚本取列表；如果它自己起 HTTP 服务，保存时会先问你要不要改成常驻服务。'),
                         style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onErrorContainer),
                       ),
@@ -745,12 +788,13 @@ class _SourceFormState extends State<_SourceForm> {
             TextField(
               controller: _title,
               decoration: InputDecoration(
-                labelText: '显示名（可选）',
-                helperText: _isEditing ? null : '留空也行：拉取频道时会自动用列表标题或首个分组命名',
+                labelText: context.t('显示名（可选）'),
+                helperText:
+                    _isEditing ? null : context.t('留空也行：拉取频道时会自动用列表标题或首个分组命名'),
                 suffixIcon: _isEditing
                     ? null
                     : IconButton(
-                        tooltip: '读取列表自动取名字',
+                        tooltip: context.t('读取列表自动取名字'),
                         onPressed:
                             _busyNaming || urlText.isEmpty ? null : _autoName,
                         icon: _busyNaming
@@ -769,11 +813,11 @@ class _SourceFormState extends State<_SourceForm> {
               controller: _headers,
               minLines: 2,
               maxLines: 5,
-              decoration: const InputDecoration(
-                labelText: '拉取列表时的请求头（可选）',
+              decoration: InputDecoration(
+                labelText: context.t('拉取列表时的请求头（可选）'),
                 hintText:
                     'User-Agent: VLC/3.0.0\nReferer: https://example.test',
-                helperText: '只对这个源生效；全局请求头在「设置」页',
+                helperText: context.t('只对这个源生效；全局请求头在「设置」页'),
               ),
             ),
             const SizedBox(height: 16),
@@ -784,7 +828,7 @@ class _SourceFormState extends State<_SourceForm> {
                       onPressed: _busyFetching
                           ? null
                           : () => Navigator.of(context).pop(),
-                      child: const Text('取消')),
+                      child: Text(context.t('取消'))),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -797,7 +841,9 @@ class _SourceFormState extends State<_SourceForm> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(LucideIcons.check, size: 18),
-                      label: Text(_busyFetching ? '拉取中…' : '保存并拉取')),
+                      label: Text(_busyFetching
+                          ? context.t('拉取中…')
+                          : context.t('保存并拉取'))),
                 ),
               ],
             ),

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../app_state.dart';
+import '../i18n.dart';
 import '../search.dart';
 import 'fluent.dart';
 import 'player_page.dart';
@@ -24,7 +25,7 @@ Future<List<SearchHit>> searchEverything(AppState state, String query,
     hits.add(SearchHit(
       kind: SearchHitKind.source,
       title: text,
-      detail: '加为订阅源并起播',
+      detail: state.strings.t('加为订阅源并起播'),
       open: () async {
         final record = await state.addAndFetch(text);
         if (record == null) return false;
@@ -80,7 +81,10 @@ Future<List<SearchHit>> searchEverything(AppState state, String query,
     hits.add(SearchHit(
       kind: SearchHitKind.history,
       title: item.name,
-      detail: [item.groupName ?? '频道', '看过 ${item.plays} 次'].join(' · '),
+      detail: [
+        item.groupName ?? state.strings.t('频道'),
+        state.strings.t('看过 {count} 次', {'count': item.plays}),
+      ].join(' · '),
       open: () async {
         await state.playHistoryItem(item);
         // 记录可能已经失效（文件删了、源刷新后找不到台），那时只报错不起播。
@@ -199,7 +203,7 @@ class _GlobalSearchBarState extends State<GlobalSearchBar> {
           style: Theme.of(context).textTheme.bodyMedium,
           decoration: InputDecoration(
             isDense: true,
-            hintText: '搜索频道、文件与记录',
+            hintText: context.t('搜索频道、文件与记录'),
             hintStyle: Theme.of(context)
                 .textTheme
                 .bodyMedium
@@ -219,7 +223,7 @@ class _GlobalSearchBarState extends State<GlobalSearchBar> {
                 : _text.text.isEmpty
                     ? null
                     : IconButton(
-                        tooltip: '清空',
+                        tooltip: context.t('清空'),
                         onPressed: () {
                           _text.clear();
                           _onChanged('');
@@ -253,7 +257,7 @@ class _GlobalSearchBarState extends State<GlobalSearchBar> {
           child: Padding(
             padding: const EdgeInsets.symmetric(
                 horizontal: Fluent.gapMd, vertical: Fluent.gapSm),
-            child: Text('没有匹配的频道、地址或记录',
+            child: Text(context.t('没有匹配的频道、地址或记录'),
                 style: Theme.of(context)
                     .textTheme
                     .bodySmall

@@ -435,6 +435,13 @@ class AppDatabase {
   ];
 
   static void _migrate(Database db) {
+    // 性能调优：WAL 模式让读写不互锁，缓存 8 MB 减少磁盘往返，
+    // mmap 64 MB 让频道表查询直接走内存映射，临时表放内存里。
+    db.execute('PRAGMA journal_mode = WAL;');
+    db.execute('PRAGMA synchronous = NORMAL;');
+    db.execute('PRAGMA cache_size = -8192;');
+    db.execute('PRAGMA mmap_size = 67108864;');
+    db.execute('PRAGMA temp_store = MEMORY;');
     db.execute('PRAGMA foreign_keys = ON;');
     final version = userVersion(db);
     if (version >= _schemaVersion) return;
@@ -1482,6 +1489,12 @@ class AppDatabase {
     return rows.isEmpty ? null : rows.first['value'] as String;
   }
 
+  /// 一次性读出全部设置项，启动时一次 SELECT 代替二十多次逐条查询。
+  Future<Map<String, String>> allMeta() async {
+    final rows = _db.select('SELECT key, value FROM meta;');
+    return {for (final row in rows) row['key'] as String: row['value'] as String};
+  }
+
   Future<void> setMeta(String key, String value) async {
     _db.execute(
         'INSERT INTO meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value;',
@@ -1489,9 +1502,10 @@ class AppDatabase {
   }
 
   static Map<String, String> _decodeMap(String raw) {
-    if (raw.trim().isEmpty) return {};
-    final decoded = jsonDecode(raw);
-    if (decoded is! Map) return {};
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty || trimmed == '{}') return const {};
+    final decoded = jsonDecode(trimmed);
+    if (decoded is! Map || decoded.isEmpty) return const {};
     return decoded.map((key, value) => MapEntry('$key', '$value'));
   }
 }

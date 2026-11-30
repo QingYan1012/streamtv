@@ -6,6 +6,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:streamtv_core/streamtv_core.dart';
 
 import '../app_state.dart';
+import '../i18n.dart';
 import 'channel_thumb.dart';
 import 'player_page.dart';
 
@@ -87,7 +88,7 @@ class _GuidePageState extends State<GuidePage> {
             child: Padding(
               padding: const EdgeInsets.all(32),
               child: Text(
-                '还没有可用的节目单：先在「源」页刷新列表，再抓取 EPG。',
+                context.t('还没有可用的节目单：先在「源」页刷新列表，再抓取 EPG。'),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyLarge,
               ),
@@ -233,7 +234,8 @@ class _ChannelButton extends StatelessWidget {
                   style: theme.textTheme.titleSmall,
                 ),
               ),
-              Text('$count 台可选', style: theme.textTheme.bodySmall),
+              Text(context.t('{count} 台可选', {'count': count}),
+                  style: theme.textTheme.bodySmall),
               const Icon(LucideIcons.chevron_down),
             ],
           ),
@@ -286,7 +288,7 @@ class _ChannelPanelState extends State<_ChannelPanel> {
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
           child: SearchBar(
             controller: _filter,
-            hintText: '搜频道（${widget.channels.length} 台）',
+            hintText: context.t('搜频道（{count} 台）', {'count': widget.channels.length}),
             leading: const Padding(
                 padding: EdgeInsets.only(left: 12),
                 child: Icon(LucideIcons.search)),
@@ -301,7 +303,9 @@ class _ChannelPanelState extends State<_ChannelPanel> {
         ),
         Expanded(
           child: entries.isEmpty
-              ? Center(child: Text('没有匹配「${_filter.text}」的频道'))
+              ? Center(
+                  child: Text(context.t('没有匹配「{query}」的频道',
+                      {'query': _filter.text})))
               : ListView.separated(
                   padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
                   itemCount: entries.length,
@@ -419,7 +423,9 @@ class _DayBarState extends State<_DayBar> {
             ),
           ),
           IconButton(
-            tooltip: widget.timelineMode ? '切换为单台列表' : '切换为 TiviMate 时间轴',
+            tooltip: widget.timelineMode
+                ? context.t('切换为单台列表')
+                : context.t('切换为 TiviMate 时间轴'),
             onPressed: widget.onToggleMode,
             icon: Icon(widget.timelineMode
                 ? LucideIcons.list
@@ -435,7 +441,7 @@ class _DayBarState extends State<_DayBar> {
             )
           else
             IconButton(
-              tooltip: '重新抓取节目单',
+              tooltip: context.t('重新抓取节目单'),
               onPressed: widget.onRefresh,
               icon: const Icon(LucideIcons.refresh_cw),
             ),
@@ -446,12 +452,13 @@ class _DayBarState extends State<_DayBar> {
   }
 
   static String _dayLabel(int value) {
+    final s = AppStrings.current;
     final day = _dayOf(value);
     final label = '${day.month}/${day.day}';
     return switch (value) {
-      -1 => '昨天 $label',
-      0 => '今天 $label',
-      1 => '明天 $label',
+      -1 => s.t('昨天 {label}', {'label': label}),
+      0 => s.t('今天 {label}', {'label': label}),
+      1 => s.t('明天 {label}', {'label': label}),
       _ => label,
     };
   }
@@ -553,7 +560,8 @@ class _ProgrammeListState extends State<_ProgrammeList> {
     final onPlayAt = widget.onPlayAt;
     if (programmes.isEmpty) {
       return Center(
-        child: Text('${stored.channel.name} 当天没有节目数据',
+        child: Text(
+            context.t('{name} 当天没有节目数据', {'name': stored.channel.name}),
             style: Theme.of(context).textTheme.bodyLarge),
       );
     }
@@ -576,7 +584,7 @@ class _ProgrammeListState extends State<_ProgrammeList> {
             borderRadius: BorderRadius.circular(8),
           ),
           child: Text(
-            '直播中',
+            context.t('直播中'),
             style: theme.textTheme.labelSmall
                 ?.copyWith(color: theme.colorScheme.onError),
           ),
@@ -681,7 +689,7 @@ class _TimeBadge extends StatelessWidget {
         children: [
           Text(_hhmm(start),
               style: style?.copyWith(fontWeight: FontWeight.w700)),
-          Text(live ? '进行中' : _hhmm(stop), style: style),
+          Text(live ? context.t('进行中') : _hhmm(stop), style: style),
         ],
       ),
     );
@@ -850,7 +858,7 @@ class _TiviMateTimelineState extends State<_TiviMateTimeline> {
                               ),
                               child: Text(
                                 bannerProg.covers(now)
-                                    ? '直播中'
+                                    ? context.t('直播中')
                                     : '${_hhmm(bannerProg.start)}–${_hhmm(bannerProg.stop)}',
                                 style: TextStyle(
                                   fontSize: 10.5,
@@ -894,8 +902,8 @@ class _TiviMateTimelineState extends State<_TiviMateTimeline> {
                           widget.state
                               .catchupOptions(activeStored)
                               .any((p) => p.start == bannerProg!.start)
-                      ? '回看'
-                      : '播放'),
+                      ? context.t('回看')
+                      : context.t('播放')),
                 ),
               ],
             ),
@@ -915,7 +923,8 @@ class _TiviMateTimelineState extends State<_TiviMateTimeline> {
                     onChanged: (v) =>
                         setState(() => _query = v.trim().toLowerCase()),
                     decoration: InputDecoration(
-                      hintText: '筛选节目单频道 (${entries.length})',
+                      hintText: context.t(
+                          '筛选节目单频道 ({count})', {'count': entries.length}),
                       prefixIcon: const Icon(LucideIcons.search, size: 16),
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(vertical: 8),
@@ -930,7 +939,7 @@ class _TiviMateTimelineState extends State<_TiviMateTimeline> {
                 OutlinedButton.icon(
                   onPressed: _jumpToNow,
                   icon: const Icon(LucideIcons.clock, size: 14),
-                  label: const Text('此刻'),
+                  label: Text(context.t('此刻')),
                 ),
               ],
             ],
@@ -953,7 +962,7 @@ class _TiviMateTimelineState extends State<_TiviMateTimeline> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Text(
-                    '频道',
+                    context.t('频道'),
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                       fontWeight: FontWeight.w700,

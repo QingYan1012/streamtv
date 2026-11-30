@@ -11,6 +11,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../i18n.dart';
 import 'liquid_glass.dart';
 
 /// Smooth edge gradient scrim so white overlay text/icons remain legible over
@@ -99,7 +100,7 @@ class PlayerBigPlayButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: '继续播放',
+      label: context.t('继续播放'),
       child: InkResponse(
         onTap: onTap,
         radius: 46,

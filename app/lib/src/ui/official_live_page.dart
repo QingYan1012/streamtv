@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../app_state.dart';
+import '../i18n.dart';
 import '../official_live.dart';
 import '../system/audio_volume.dart';
 import '../system/screen_brightness.dart';
@@ -131,13 +132,13 @@ class _OfficialLiveHomePageState extends State<OfficialLiveHomePage> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 _CatalogTab(
-                  label: '全部',
+                  label: context.t('全部'),
                   count: _officialFlat.length,
                   selected: !_favoritesOnly,
                   onTap: () => setState(() => _favoritesOnly = false),
                 ),
                 _CatalogTab(
-                  label: '收藏',
+                  label: context.t('收藏'),
                   count: state.officialFavorites.length,
                   selected: _favoritesOnly,
                   onTap: () => setState(() => _favoritesOnly = true),
@@ -150,12 +151,12 @@ class _OfficialLiveHomePageState extends State<OfficialLiveHomePage> {
                     style: const TextStyle(fontSize: 13),
                     decoration: InputDecoration(
                       isDense: true,
-                      hintText: '按台名或官网 pid 过滤',
+                      hintText: context.t('按台名或官网 pid 过滤'),
                       prefixIcon: const Icon(Symbols.search_rounded, size: 16),
                       suffixIcon: _query.isEmpty
                           ? null
                           : IconButton(
-                              tooltip: '清空过滤',
+                              tooltip: context.t('清空过滤'),
                               onPressed: () {
                                 _search.clear();
                                 setState(() => _query = '');
@@ -199,11 +200,12 @@ class _CatalogHero extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final last = this.last;
-    final title = Text('央视频官方直播', style: FluentType.section(theme.textTheme));
+    final title =
+        Text(context.t('央视频官方直播'), style: FluentType.section(theme.textTheme));
     final body = Text(
-      '$total 个官网免费开放的台：央视、CGTN、卫视与教育台。'
-      '画面由央视频官方播放器取流和解码，本机不抓流、不录制；'
-      '付费轮播与美洲/欧洲版不在列表里。',
+      context.t(
+          '{total} 个官网免费开放的台：央视、CGTN、卫视与教育台。画面由央视频官方播放器取流和解码，本机不抓流、不录制；付费轮播与美洲/欧洲版不在列表里。',
+          {'total': total}),
       style: theme.textTheme.bodySmall
           ?.copyWith(color: scheme.onSurfaceVariant, height: 1.6),
     );
@@ -218,8 +220,10 @@ class _CatalogHero extends StatelessWidget {
             icon: const Icon(Symbols.play_arrow_rounded, size: 18),
             label: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 300),
-              child: Text('继续观看 · ${last.label}',
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
+              child: Text(
+                  context.t('继续观看 · {label}', {'label': last.label}),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis),
             ),
           );
     return Container(
@@ -459,7 +463,7 @@ class _ChannelPill extends StatelessWidget {
           Expanded(
             child: DpadItem(
               onTap: onOpen,
-              semanticLabel: '打开 ${live.label}',
+              semanticLabel: context.t('打开 {label}', {'label': live.label}),
               child: Padding(
                 padding: EdgeInsets.only(left: compact ? 8 : 10, right: 4),
                 child: Row(
@@ -503,7 +507,8 @@ class _ChannelPill extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: favorite ? '取消收藏' : '收藏这个台',
+            tooltip:
+                favorite ? context.t('取消收藏') : context.t('收藏这个台'),
             onPressed: onToggleFavorite,
             visualDensity: VisualDensity.compact,
             style: compact
@@ -535,10 +540,10 @@ class _CatalogEmpty extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final message = query.trim().isNotEmpty
-        ? '没有匹配「${query.trim()}」的免费台。'
+        ? context.t('没有匹配「{query}」的免费台。', {'query': query.trim()})
         : favoritesOnly
-            ? '还没有收藏：在台名右侧点星标，或在播放页的频道面板里收藏。'
-            : '目录是空的。';
+            ? context.t('还没有收藏：在台名右侧点星标，或在播放页的频道面板里收藏。')
+            : context.t('目录是空的。');
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 48),
       child: Center(
@@ -910,7 +915,7 @@ class _OfficialLivePageState extends State<OfficialLivePage>
     _showOsd(
         number: _numberLabel(live.pid),
         name: live.label,
-        sub: '正在切换…',
+        sub: context.t('正在切换…'),
         sticky: true);
     _fastPoll = Timer.periodic(const Duration(milliseconds: 350), (_) {
       unawaited(_pollOnce());
@@ -932,7 +937,8 @@ class _OfficialLivePageState extends State<OfficialLivePage>
     });
     _switchTimer = Timer(_switchTimeout, () {
       if (!mounted || seq != _switchSeq || !_switching) return;
-      _switchFailed('切到 ${live.label} 超时：官方页 25 秒内没有给出新画面。');
+      _switchFailed(context.t(
+          '切到 {label} 超时：官方页 25 秒内没有给出新画面。', {'label': live.label}));
     });
     final state = widget.state;
     if (state != null) unawaited(state.rememberOfficialChannel(live.pid));
@@ -953,7 +959,7 @@ class _OfficialLivePageState extends State<OfficialLivePage>
   void _loadChannelUrl(OfficialLive live) {
     final controller = _controller;
     if (controller == null) {
-      _switchFailed('官方页还没准备好，没法切换。');
+      _switchFailed(context.t('官方页还没准备好，没法切换。'));
       return;
     }
     _switchReloaded = true;
@@ -961,7 +967,7 @@ class _OfficialLivePageState extends State<OfficialLivePage>
         .loadUrl(urlRequest: URLRequest(url: WebUri(live.url)))
         .catchError((Object error) {
       if (mounted && _switchTarget?.pid == live.pid) {
-        _switchFailed('官方页加载失败：$error');
+        _switchFailed(context.t('官方页加载失败：{error}', {'error': error}));
       }
     }));
   }
@@ -998,8 +1004,8 @@ class _OfficialLivePageState extends State<OfficialLivePage>
       number: _numberLabel(target.pid),
       name: target.label,
       sub: snapshot.quality.isEmpty
-          ? '已切到官方直播'
-          : '已切到官方直播 · ${snapshot.quality}',
+          ? context.t('已切到官方直播')
+          : context.t('已切到官方直播 · {quality}', {'quality': snapshot.quality}),
     );
     _reveal();
   }
@@ -1015,7 +1021,7 @@ class _OfficialLivePageState extends State<OfficialLivePage>
     _showOsd(
       number: _numberLabel(target?.pid ?? _live.pid),
       name: target?.label ?? _live.label,
-      sub: '切换失败',
+      sub: context.t('切换失败'),
     );
   }
 
@@ -1065,7 +1071,9 @@ class _OfficialLivePageState extends State<OfficialLivePage>
     final next = _typed.length >= 3 ? '$digit' : '$_typed$digit';
     setState(() => _typed = next);
     _showOsd(
-        number: next.padLeft(2, '0'), name: '输入频道号', sub: '按 Enter 确认，或等 1 秒');
+        number: next.padLeft(2, '0'),
+        name: context.t('输入频道号'),
+        sub: context.t('按 Enter 确认，或等 1 秒'));
     _typedTimer = Timer(const Duration(milliseconds: 900), _commitTyped);
   }
 
@@ -1076,7 +1084,10 @@ class _OfficialLivePageState extends State<OfficialLivePage>
     setState(() => _typed = '');
     final number = int.tryParse(text);
     if (number == null || number < 1 || number > _officialFlat.length) {
-      _showOsd(name: '没有第 $text 台', sub: '官网免费台共 ${_officialFlat.length} 个');
+      _showOsd(
+          name: context.t('没有第 {num} 台', {'num': text}),
+          sub: context.t('官网免费台共 {total} 个',
+              {'total': _officialFlat.length}));
       return;
     }
     _switchTo(_officialFlat[number - 1]);
@@ -1234,7 +1245,7 @@ class _OfficialLivePageState extends State<OfficialLivePage>
 
   void _togglePlay() {
     if (!_snapshot.found) {
-      _showOsd(name: '官方播放器还没就绪');
+      _showOsd(name: context.t('官方播放器还没就绪'));
       return;
     }
     final play = _snapshot.paused;
@@ -1242,7 +1253,7 @@ class _OfficialLivePageState extends State<OfficialLivePage>
       _snapshot = _snapshot.copyWith(paused: !play);
     });
     unawaited(_js('window.__streamtv && window.__streamtv.toggle()'));
-    _showOsd(name: play ? '继续播放' : '已暂停');
+    _showOsd(name: play ? context.t('继续播放') : context.t('已暂停'));
     _reveal();
   }
 
@@ -1266,7 +1277,7 @@ class _OfficialLivePageState extends State<OfficialLivePage>
       final state = widget.state;
       if (state != null) unawaited(state.setPlayerVolume(value));
     }
-    _showOsd(name: '音量 ${value.round()}%');
+    _showOsd(name: context.t('音量 {value}%', {'value': value.round()}));
     if (!fromSlider) _scheduleHide();
   }
 
@@ -1285,7 +1296,10 @@ class _OfficialLivePageState extends State<OfficialLivePage>
     } else {
       unawaited(_js('window.__streamtv && window.__streamtv.setMuted($next)'));
     }
-    _showOsd(name: next ? '已静音' : '音量 ${_volume.round()}%');
+    _showOsd(
+        name: next
+            ? context.t('已静音')
+            : context.t('音量 {value}%', {'value': _volume.round()}));
     _scheduleHide();
   }
 
@@ -1303,7 +1317,8 @@ class _OfficialLivePageState extends State<OfficialLivePage>
     setState(() => _brightness = brightness);
     // 桌面端是空操作（无背光通道）；黑罩在 build 里按 _brightness 画。
     unawaited(ScreenBrightness.set(brightness));
-    _showOsd(name: '亮度 ${(brightness * 100).round()}%');
+    _showOsd(
+        name: context.t('亮度 {value}%', {'value': (brightness * 100).round()}));
   }
 
   // ---- 面板 ----
@@ -1586,8 +1601,8 @@ class _OfficialLivePageState extends State<OfficialLivePage>
     if (!mounted) return;
     _showOsd(
         name: state.isOfficialFavorite(_live.pid)
-            ? '已收藏 ${_live.label}'
-            : '已取消收藏 ${_live.label}');
+            ? context.t('已收藏 {label}', {'label': _live.label})
+            : context.t('已取消收藏 {label}', {'label': _live.label}));
   }
 
   Future<void> _openInBrowser() async {
@@ -1595,15 +1610,16 @@ class _OfficialLivePageState extends State<OfficialLivePage>
     final ok = await launchUrl(Uri.parse(_live.url),
         mode: LaunchMode.externalApplication);
     if (!ok && mounted) {
-      messenger.showSnackBar(const SnackBar(content: Text('没能调起系统浏览器')));
+      messenger.showSnackBar(
+          SnackBar(content: Text(context.t('没能调起系统浏览器'))));
     }
   }
 
   Future<void> _copyAddress() async {
     await Clipboard.setData(ClipboardData(text: _live.url));
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('官方页地址已复制到剪贴板')));
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.t('官方页地址已复制到剪贴板'))));
   }
 
   // ---- 节目单 ----
@@ -1647,19 +1663,21 @@ class _OfficialLivePageState extends State<OfficialLivePage>
   }
 
   String get _epgEmptyHint {
+    final s = AppStrings.current;
     final state = widget.state;
     if (state == null) {
-      return '没有接入节目单：把带 XMLTV 的订阅源接进来后，这里会显示节目。';
+      return s.t('没有接入节目单：把带 XMLTV 的订阅源接进来后，这里会显示节目。');
     }
     for (final stored in state.channels) {
       if (officialLiveFor(stored.channel.name)?.pid != _live.pid) continue;
       if (state.epgChannelId(stored) == null) {
-        return '订阅里的「${stored.channel.name}」还没匹配到 XMLTV 节目单；'
-            '到「节目单」页刷新一次再回来。';
+        return s.t(
+            '订阅里的「{name}」还没匹配到 XMLTV 节目单；到「节目单」页刷新一次再回来。',
+            {'name': stored.channel.name});
       }
-      return '这个台在已抓取的节目单里没有节目。';
+      return s.t('这个台在已抓取的节目单里没有节目。');
     }
-    return '订阅里没有这个台，所以没有对应的节目单；官方页照常播放。';
+    return s.t('订阅里没有这个台，所以没有对应的节目单；官方页照常播放。');
   }
 
   // ---- 页面 ----
@@ -1736,11 +1754,11 @@ class _OfficialLivePageState extends State<OfficialLivePage>
                           actions: [
                             TextButton(
                               onPressed: _openInBrowser,
-                              child: const Text('用系统浏览器打开'),
+                              child: Text(context.t('用系统浏览器打开')),
                             ),
                             FilledButton(
                               onPressed: _reload,
-                              child: const Text('重试'),
+                              child: Text(context.t('重试')),
                             ),
                           ],
                         ),
@@ -1751,7 +1769,7 @@ class _OfficialLivePageState extends State<OfficialLivePage>
                           actions: [
                             TextButton(
                               onPressed: _openInBrowser,
-                              child: const Text('系统浏览器打开'),
+                              child: Text(context.t('系统浏览器打开')),
                             ),
                             OutlinedButton(
                               onPressed: _reload,
@@ -2015,10 +2033,10 @@ class _OfficialLivePageState extends State<OfficialLivePage>
     }
     final elapsed = DateTime.now().difference(_openedAt).inSeconds;
     final text = _loading
-        ? '正在打开央视频官方直播页…'
+        ? context.t('正在打开央视频官方直播页…')
         : !_snapshot.found
-            ? '官方播放器正在挂载…'
-            : '官方播放器正在取流…';
+            ? context.t('官方播放器正在挂载…')
+            : context.t('官方播放器正在取流…');
     return IgnorePointer(
       child: Center(
         child: Column(
@@ -2048,10 +2066,11 @@ class _OfficialLivePageState extends State<OfficialLivePage>
               ),
             ],
             if (elapsed >= 12)
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Text('官网响应较慢，仍在等待；可按 Esc 退出后重试',
-                    style: TextStyle(color: Color(0x80FFFFFF), fontSize: 11.5)),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(context.t('官网响应较慢，仍在等待；可按 Esc 退出后重试'),
+                    style: const TextStyle(
+                        color: Color(0x80FFFFFF), fontSize: 11.5)),
               ),
           ],
         ),
@@ -2114,7 +2133,10 @@ class _OfficialLivePageState extends State<OfficialLivePage>
         if (!mounted || request.isForMainFrame != true) return;
         setState(() {
           _loading = false;
-          _error = '官方页没打开：${error.description}（${error.type}）';
+          _error = context.t('官方页没打开：{desc}（{type}）', {
+            'desc': error.description,
+            'type': error.type,
+          });
           _errorIsMissingPlayer = false;
         });
       },
@@ -2124,7 +2146,8 @@ class _OfficialLivePageState extends State<OfficialLivePage>
         if (status == null || status < 400) return;
         setState(() {
           _loading = false;
-          _error = '官方页返回 HTTP $status，页面可能暂时不可用';
+          _error = context.t(
+              '官方页返回 HTTP {status}，页面可能暂时不可用', {'status': status});
           _errorIsMissingPlayer = false;
         });
       },
@@ -2241,7 +2264,7 @@ html,body{margin:0!important;padding:0!important;height:100%!important;backgroun
               child: Row(
                 children: [
                   IconButton(
-                    tooltip: '返回',
+                    tooltip: context.t('返回'),
                     onPressed: () => Navigator.of(context).maybePop(),
                     icon: const Icon(Symbols.arrow_back_ios_new_rounded,
                         color: Colors.white, size: 26),
@@ -2276,12 +2299,11 @@ html,body{margin:0!important;padding:0!important;height:100%!important;backgroun
                             fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(height: 8),
-                      const Text(
-                        '这一档用央视频官方直播页播放，画面与解码都由官方页面负责，'
-                        '本机不抓流。Linux 版没有可嵌入的 WebView，'
-                        '改用系统浏览器打开同一个官方页面。',
+                      Text(
+                        context.t(
+                            '这一档用央视频官方直播页播放，画面与解码都由官方页面负责，本机不抓流。Linux 版没有可嵌入的 WebView，改用系统浏览器打开同一个官方页面。'),
                         textAlign: TextAlign.center,
-                        style: TextStyle(
+                        style: const TextStyle(
                             color: Color(0xA8FFFFFF),
                             fontSize: 13,
                             height: 1.55),
@@ -2290,13 +2312,13 @@ html,body{margin:0!important;padding:0!important;height:100%!important;backgroun
                       FilledButton.icon(
                         onPressed: () => unawaited(_openInBrowser()),
                         icon: const Icon(Symbols.open_in_new_rounded, size: 18),
-                        label: const Text('用系统浏览器打开'),
+                        label: Text(context.t('用系统浏览器打开')),
                       ),
                       const SizedBox(height: 8),
                       TextButton.icon(
                         onPressed: () => unawaited(_copyAddress()),
                         icon: const Icon(Symbols.content_copy_rounded, size: 17),
-                        label: const Text('复制官方页地址'),
+                        label: Text(context.t('复制官方页地址')),
                       ),
                     ],
                   ),
@@ -2375,7 +2397,7 @@ class _OfficialTopBar extends StatelessWidget {
                 children: [
                   _GlassIconButton(
                     icon: Symbols.arrow_back_ios_new_rounded,
-                    tooltip: '返回（Esc）',
+                    tooltip: context.t('返回（Esc）'),
                     size: 38,
                     onPressed: onBack,
                   ),
@@ -2432,7 +2454,7 @@ class _OfficialTopBar extends StatelessWidget {
                         Text(
                           programme?.isNotEmpty == true
                               ? '${_numberLabel(live.pid)} · $programme'
-                              : '央视频官方直播页 · 官方画面，本机不抓流',
+                              : context.t('央视频官方直播页 · 官方画面，本机不抓流'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -2453,7 +2475,9 @@ class _OfficialTopBar extends StatelessWidget {
                   if (canFavorite) ...[
                     _GlassIconButton(
                       icon: favorite ? Symbols.star_rounded : Symbols.star_rounded,
-                      tooltip: favorite ? '取消收藏' : '收藏这个台',
+                      tooltip: favorite
+                          ? context.t('取消收藏')
+                          : context.t('收藏这个台'),
                       selected: favorite,
                       onPressed: onFavorite,
                     ),
@@ -2462,7 +2486,7 @@ class _OfficialTopBar extends StatelessWidget {
                   if (!narrow) ...[
                     _GlassIconButton(
                       icon: Symbols.refresh_rounded,
-                      tooltip: '刷新官方页',
+                      tooltip: context.t('刷新官方页'),
                       onPressed: onReload,
                     ),
                     const SizedBox(width: 6),
@@ -2471,21 +2495,25 @@ class _OfficialTopBar extends StatelessWidget {
                           ? Symbols.fullscreen_exit_rounded
                           : Symbols.fullscreen_rounded,
                       tooltip: fullscreen
-                          ? (Platform.isAndroid ? '退出全屏' : '退出全屏（F11）')
-                          : (Platform.isAndroid ? '全屏' : '全屏（F11）'),
+                          ? (Platform.isAndroid
+                              ? context.t('退出全屏')
+                              : context.t('退出全屏（F11）'))
+                          : (Platform.isAndroid
+                              ? context.t('全屏')
+                              : context.t('全屏（F11）')),
                       onPressed: onFullscreen,
                     ),
                     const SizedBox(width: 6),
                   ] else ...[
                     _GlassIconButton(
                       icon: Symbols.refresh_rounded,
-                      tooltip: '刷新官方页',
+                      tooltip: context.t('刷新官方页'),
                       onPressed: onReload,
                     ),
                     const SizedBox(width: 6),
                   ],
                   PopupMenuButton<String>(
-                    tooltip: '官方页选项',
+                    tooltip: context.t('官方页选项'),
                     icon: const Icon(Symbols.more_vert_rounded,
                         color: Colors.white, size: 20),
                     onSelected: (value) =>
@@ -2596,7 +2624,7 @@ class _OfficialControlIsland extends StatelessWidget {
             children: [
               _GlassIconButton(
                 icon: Symbols.fast_rewind_rounded,
-                tooltip: '上一台（↑ / PageUp）',
+                tooltip: context.t('上一台（↑ / PageUp）'),
                 size: iconSize,
                 onPressed: onPrev,
               ),
@@ -2611,7 +2639,7 @@ class _OfficialControlIsland extends StatelessWidget {
               SizedBox(width: gap),
               _GlassIconButton(
                 icon: Symbols.fast_forward_rounded,
-                tooltip: '下一台（↓ / PageDown）',
+                tooltip: context.t('下一台（↓ / PageDown）'),
                 size: iconSize,
                 onPressed: onNext,
               ),
@@ -2620,7 +2648,7 @@ class _OfficialControlIsland extends StatelessWidget {
               SizedBox(width: groupGap),
               _GlassIconButton(
                 icon: muted ? Symbols.volume_off_rounded : Symbols.volume_up_rounded,
-                tooltip: muted ? '取消静音（M）' : '静音（M）',
+                tooltip: muted ? context.t('取消静音（M）') : context.t('静音（M）'),
                 selected: muted,
                 size: iconSize,
                 onPressed: onMute,
@@ -2670,8 +2698,8 @@ class _OfficialControlIsland extends StatelessWidget {
                           color: _liveRed, shape: BoxShape.circle),
                     ),
                     const SizedBox(width: 7),
-                    const Text('直播',
-                        style: TextStyle(
+                    Text(context.t('直播'),
+                        style: const TextStyle(
                             color: Color(0xE6FFFFFF),
                             fontSize: 12,
                             fontWeight: FontWeight.w600)),
@@ -2686,7 +2714,9 @@ class _OfficialControlIsland extends StatelessWidget {
                 SizedBox(width: groupGap),
               _GlassIconButton(
                 icon: Symbols.playlist_play_rounded,
-                tooltip: channelsOpen ? '收起频道列表（S）' : '频道列表（S）',
+                tooltip: channelsOpen
+                    ? context.t('收起频道列表（S）')
+                    : context.t('频道列表（S）'),
                 selected: channelsOpen,
                 size: iconSize,
                 onPressed: onChannels,
@@ -2694,7 +2724,8 @@ class _OfficialControlIsland extends StatelessWidget {
               SizedBox(width: gap),
               _GlassIconButton(
                 icon: Symbols.calendar_month_rounded,
-                tooltip: epgOpen ? '收起节目单（E）' : '节目单（E）',
+                tooltip:
+                    epgOpen ? context.t('收起节目单（E）') : context.t('节目单（E）'),
                 selected: epgOpen,
                 size: iconSize,
                 onPressed: onEpg,
@@ -2702,7 +2733,7 @@ class _OfficialControlIsland extends StatelessWidget {
               SizedBox(width: gap),
               _GlassIconButton(
                 icon: fullscreen ? Symbols.fullscreen_exit_rounded : Symbols.fullscreen_rounded,
-                tooltip: fullscreen ? '退出全屏' : '全屏',
+                tooltip: fullscreen ? context.t('退出全屏') : context.t('全屏'),
                 size: iconSize,
                 onPressed: onFullscreen,
               ),
@@ -2873,16 +2904,16 @@ class _ChannelPanel extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
               child: Row(
                 children: [
-                  const Expanded(
-                    child: Text('频道列表',
-                        style: TextStyle(
+                  Expanded(
+                    child: Text(context.t('频道列表'),
+                        style: const TextStyle(
                             color: _panelText,
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 1.2)),
                   ),
                   IconButton(
-                    tooltip: '收起频道列表（S）',
+                    tooltip: context.t('收起频道列表（S）'),
                     onPressed: onClose,
                     icon: const Icon(Symbols.close_rounded,
                         size: 18, color: _panelTextSecondary),
@@ -2921,10 +2952,10 @@ class _ChannelPanel extends StatelessWidget {
                         const SizedBox(height: 3),
                         Text(
                           switching
-                              ? '正在切换…'
+                              ? context.t('正在切换…')
                               : (nowPlaying?.isNotEmpty == true
                                   ? nowPlaying!
-                                  : '正在直播 · 官方页'),
+                                  : context.t('正在直播 · 官方页')),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -2944,20 +2975,20 @@ class _ChannelPanel extends StatelessWidget {
               child: Row(
                 children: [
                   _PanelTab(
-                    label: '全部',
+                    label: context.t('全部'),
                     count: _officialFlat.length,
                     selected: !favoritesOnly,
                     onTap: () => onTab(false),
                   ),
                   const SizedBox(width: 6),
                   _PanelTab(
-                    label: '收藏',
+                    label: context.t('收藏'),
                     count: favorites,
                     selected: favoritesOnly,
                     onTap: () => onTab(true),
                   ),
                   const Spacer(),
-                  Text('$total 台',
+                  Text(context.t('{count} 台', {'count': total}),
                       style: const TextStyle(
                           color: Color(0x66FFFFFF), fontSize: 11)),
                 ],
@@ -2966,8 +2997,8 @@ class _ChannelPanel extends StatelessWidget {
             const Divider(height: 1, color: Color(0x14FFFFFF)),
             Expanded(
               child: groups.isEmpty
-                  ? const Center(
-                      child: Text('还没有收藏频道\n点每个频道右侧的星标即可收藏',
+                  ? Center(
+                      child: Text(context.t('还没有收藏频道\n点每个频道右侧的星标即可收藏'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                               color: Color(0x80FFFFFF),
@@ -3052,7 +3083,7 @@ class _PanelChannelRow extends StatelessWidget {
           Expanded(
             child: DpadItem(
               onTap: onTap,
-              semanticLabel: '切换到 ${live.label}',
+              semanticLabel: context.t('切换到 {label}', {'label': live.label}),
               child: Padding(
                 padding: const EdgeInsets.only(left: 10),
                 child: Row(
@@ -3193,16 +3224,16 @@ class _EpgPanel extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 14, 8, 4),
               child: Row(
                 children: [
-                  const Expanded(
-                    child: Text('节目单',
-                        style: TextStyle(
+                  Expanded(
+                    child: Text(context.t('节目单'),
+                        style: const TextStyle(
                             color: _panelText,
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 1.2)),
                   ),
                   IconButton(
-                    tooltip: '收起节目单（E）',
+                    tooltip: context.t('收起节目单（E）'),
                     onPressed: onClose,
                     icon: const Icon(Symbols.close_rounded,
                         size: 18, color: _panelTextSecondary),
@@ -3223,7 +3254,7 @@ class _EpgPanel extends StatelessWidget {
                           fontSize: 13,
                           fontWeight: FontWeight.w600)),
                   const SizedBox(height: 3),
-                  const Text('来自订阅源的 XMLTV · 与官方画面无关',
+                  Text(context.t('来自订阅源的 XMLTV · 与官方画面无关'),
                       style:
                           TextStyle(color: Color(0x66FFFFFF), fontSize: 10.5)),
                 ],

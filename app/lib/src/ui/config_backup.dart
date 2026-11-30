@@ -13,6 +13,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:streamtv_core/streamtv_core.dart';
 
 import '../app_state.dart';
+import '../i18n.dart';
 
 /// 设置页的「备份与迁移」分区。
 class BackupSection extends StatefulWidget {
@@ -70,18 +71,22 @@ class _BackupSectionState extends State<BackupSection> {
     try {
       final backup = await state.collectBackup(includeHeaders: _withHeaders);
       if (backup.isEmpty) {
-        message = '现在没有可导出的配置：先添加订阅，或在设置里改动点什么。';
+        message = context.t('现在没有可导出的配置：先添加订阅，或在设置里改动点什么。');
       } else {
         final text = backup.encode();
         final name =
             'streamtv-config-${_stamp(backup.createdAt ?? DateTime.now())}.json';
         final saved = await _writeConfig(name, text);
         message = saved == null
-            ? '没写出去：取消了这个动作'
-            : '已导出 $saved\n${backup.describe()}${_withHeaders ? '' : '（不含请求头）'}';
+            ? context.t('没写出去：取消了这个动作')
+            : context.t('已导出 {path}\n{desc}{suffix}', {
+                'path': saved,
+                'desc': backup.describe(),
+                'suffix': _withHeaders ? '' : context.t('（不含请求头）'),
+              });
       }
     } on Object catch (e) {
-      message = '导出失败：$e';
+      message = context.t('导出失败：{error}', {'error': e});
     }
     if (!mounted) return;
     setState(() => _busy = false);
@@ -92,7 +97,7 @@ class _BackupSectionState extends State<BackupSection> {
   /// 退回应用私有目录，至少不至于完全导不出去。
   Future<String?> _writeConfig(String name, String text) async {
     final picked = await FilePicker.saveFile(
-      dialogTitle: '把配置保存为',
+      dialogTitle: context.t('把配置保存为'),
       fileName: name,
       bytes: utf8.encode(text),
       mimeType: 'application/json',
@@ -109,7 +114,7 @@ class _BackupSectionState extends State<BackupSection> {
 
   Future<void> _import() async {
     final files = await FilePicker.pickFiles(
-      dialogTitle: '选择要导入的配置',
+      dialogTitle: context.t('选择要导入的配置'),
       type: FileType.custom,
       allowedExtensions: const ['json', 'txt'],
     );
@@ -136,14 +141,18 @@ class _BackupSectionState extends State<BackupSection> {
       if (_refreshAfter) await state.refreshEverything();
       final lines = result.lines();
       message = lines.isEmpty
-          ? '这份备份里没有能导入的内容。'
-          : '导入完成\n${lines.join('\n')}'
-              '${_refreshAfter ? '\n订阅与节目单已刷新' : '\n到「源」页刷新订阅后才会出现频道'}';
+          ? context.t('这份备份里没有能导入的内容。')
+          : context.t('导入完成\n{lines}{tail}', {
+              'lines': lines.join('\n'),
+              'tail': _refreshAfter
+                  ? context.t('\n订阅与节目单已刷新')
+                  : context.t('\n到「源」页刷新订阅后才会出现频道'),
+            });
       if (backup.notes.isNotEmpty) {
         message += '\n${backup.notes.take(3).join('\n')}';
       }
     } on Object catch (e) {
-      message = '导入失败：$e';
+      message = context.t('导入失败：{error}', {'error': e});
     }
     if (!mounted) return;
     setState(() => _busy = false);
@@ -157,7 +166,7 @@ class _BackupSectionState extends State<BackupSection> {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, changeState) => AlertDialog(
-          title: const Text('导入这份配置'),
+          title: Text(dialogContext.t('导入这份配置')),
           content: SizedBox(
             width: 460,
             child: Column(
@@ -166,31 +175,33 @@ class _BackupSectionState extends State<BackupSection> {
               children: [
                 Text(backup.describe()),
                 if (backup.createdAt != null)
-                  Text('导出于 ${_readable(backup.createdAt!)}',
+                  Text(
+                      dialogContext.t('导出于 {time}',
+                          {'time': _readable(backup.createdAt!)}),
                       style: Theme.of(dialogContext).textTheme.bodySmall),
                 const SizedBox(height: 8),
-                Text('只新增和更新，不会删掉本机现有的订阅。',
+                Text(dialogContext.t('只新增和更新，不会删掉本机现有的订阅。'),
                     style: Theme.of(dialogContext).textTheme.bodySmall),
                 if (backup.credentialHeaders > 0) ...[
                   const SizedBox(height: 8),
                   Text(
-                    '文件里有 ${backup.credentialHeaders} 处名字像登录凭证的请求头'
-                    '（Cookie、Authorization 之类）。带上才能直接播，'
-                    '但这份文件就等于凭证，别放到公开网盘或群里。',
+                    dialogContext.t(
+                        '文件里有 {count} 处名字像登录凭证的请求头（Cookie、Authorization 之类）。带上才能直接播，但这份文件就等于凭证，别放到公开网盘或群里。',
+                        {'count': backup.credentialHeaders}),
                     style: TextStyle(
                         color: Theme.of(dialogContext).colorScheme.error),
                   ),
                 ],
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('带上文件里的请求头'),
+                  title: Text(dialogContext.t('带上文件里的请求头')),
                   value: headers,
                   onChanged: (value) => changeState(() => headers = value),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('导入后刷新订阅与节目单'),
-                  subtitle: const Text('逐个订阅拉一次列表并抓节目单，源多时要等一会儿'),
+                  title: Text(dialogContext.t('导入后刷新订阅与节目单')),
+                  subtitle: Text(dialogContext.t('逐个订阅拉一次列表并抓节目单，源多时要等一会儿')),
                   value: refresh,
                   onChanged: (value) => changeState(() => refresh = value),
                 ),
@@ -206,7 +217,7 @@ class _BackupSectionState extends State<BackupSection> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('取消'),
+              child: Text(dialogContext.t('取消')),
             ),
             FilledButton(
               onPressed: () {
@@ -214,7 +225,7 @@ class _BackupSectionState extends State<BackupSection> {
                 _refreshAfter = refresh;
                 Navigator.of(dialogContext).pop(true);
               },
-              child: const Text('导入'),
+              child: Text(dialogContext.t('导入')),
             ),
           ],
         ),
@@ -236,37 +247,37 @@ class _BackupSectionState extends State<BackupSection> {
             FilledButton.tonalIcon(
               onPressed: _busy ? null : _export,
               icon: const Icon(LucideIcons.download),
-              label: const Text('导出配置'),
+              label: Text(context.t('导出配置')),
             ),
             OutlinedButton.icon(
               onPressed: _busy ? null : _import,
               icon: const Icon(LucideIcons.upload),
-              label: const Text('导入配置'),
+              label: Text(context.t('导入配置')),
             ),
           ],
         ),
         const SizedBox(height: 8),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('带上请求头'),
+          title: Text(context.t('带上请求头')),
           subtitle: Text(credential == 0
-              ? '当前配置里没有 Cookie / Authorization 这类凭证头。'
-              : '本机有 $credential 处凭证头，导出就等于把登录凭证写进文件；'
-                  '不带则新机要自己重填 UA 与 Cookie。'),
+              ? context.t('当前配置里没有 Cookie / Authorization 这类凭证头。')
+              : context.t(
+                  '本机有 {count} 处凭证头，导出就等于把登录凭证写进文件；不带则新机要自己重填 UA 与 Cookie。',
+                  {'count': credential})),
           value: _withHeaders,
           onChanged: (value) => setState(() => _withHeaders = value),
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('导入后刷新订阅与节目单'),
-          subtitle: const Text('导完立刻拉一遍列表，新机不用再去「源」页逐个点'),
+          title: Text(context.t('导入后刷新订阅与节目单')),
+          subtitle: Text(context.t('导完立刻拉一遍列表，新机不用再去「源」页逐个点')),
           value: _refreshAfter,
           onChanged: (value) => setState(() => _refreshAfter = value),
         ),
         Text(
-          '备份里是：订阅地址与开关、节目单地址、脚本服务的路径与端口、手动改好的播放地址、'
-          '收藏、隐藏的台、分组改名与顺序、单台改的分组、外观与播放设置。'
-          '频道表、节目单正文、录像和本地文件库不进备份。',
+          context.t(
+              '备份里是：订阅地址与开关、节目单地址、脚本服务的路径与端口、手动改好的播放地址、收藏、隐藏的台、分组改名与顺序、单台改的分组、外观与播放设置。频道表、节目单正文、录像和本地文件库不进备份。'),
           style: theme.textTheme.bodySmall,
         ),
       ],

@@ -14,6 +14,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../app_state.dart';
+import '../i18n.dart';
 import '../pin_lock.dart';
 
 class AppLockHost extends StatefulWidget {
@@ -147,7 +148,7 @@ class _LockScreenState extends State<_LockScreen> {
     if (_checking) return;
     final value = _pin.text;
     if (!PinLock.isValid(value)) {
-      setState(() => _error = 'PIN 是 4–6 位数字');
+      setState(() => _error = context.t('PIN 是 4–6 位数字'));
       return;
     }
     setState(() {
@@ -162,7 +163,7 @@ class _LockScreenState extends State<_LockScreen> {
     }
     setState(() {
       _checking = false;
-      _error = 'PIN 不对，再试一次';
+      _error = context.t('PIN 不对，再试一次');
       _pin.clear();
     });
     _focus.requestFocus();
@@ -193,12 +194,12 @@ class _LockScreenState extends State<_LockScreen> {
                     children: [
                       Icon(LucideIcons.lock, size: 44, color: scheme.primary),
                       const SizedBox(height: 16),
-                      Text('StreamTV 已锁定',
+                      Text(context.t('StreamTV 已锁定'),
                           textAlign: TextAlign.center,
                           style: theme.textTheme.headlineSmall
                               ?.copyWith(fontWeight: FontWeight.w600)),
                       const SizedBox(height: 6),
-                      Text('输入 4–6 位 PIN 继续',
+                      Text(context.t('输入 4–6 位 PIN 继续'),
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyMedium
                               ?.copyWith(color: scheme.onSurfaceVariant)),
@@ -235,11 +236,11 @@ class _LockScreenState extends State<_LockScreen> {
                                 child:
                                     CircularProgressIndicator(strokeWidth: 2))
                             : const Icon(LucideIcons.lock_open, size: 18),
-                        label: const Text('解锁'),
+                        label: Text(context.t('解锁')),
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'PIN 只保存在本机，配置备份里没有它。忘记 PIN 时只能清掉应用数据重来。',
+                        context.t('PIN 只保存在本机，配置备份里没有它。忘记 PIN 时只能清掉应用数据重来。'),
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodySmall
                             ?.copyWith(color: scheme.onSurfaceVariant),
@@ -260,7 +261,7 @@ class _LockScreenState extends State<_LockScreen> {
 Future<bool> showPinPrompt(
   BuildContext context,
   AppState state, {
-  String title = '输入 PIN',
+  String? title,
   String? hint,
 }) async {
   final result = await showDialog<bool>(
@@ -268,7 +269,7 @@ Future<bool> showPinPrompt(
     barrierDismissible: false,
     builder: (context) => _PinPromptDialog(
       state: state,
-      title: title,
+      title: title ?? context.t('输入 PIN'),
       hint: hint,
     ),
   );
@@ -299,7 +300,7 @@ class _PinPromptDialogState extends State<_PinPromptDialog> {
   Future<void> _confirm() async {
     final value = _pin.text;
     if (!PinLock.isValid(value)) {
-      setState(() => _error = 'PIN 是 4–6 位数字');
+      setState(() => _error = context.t('PIN 是 4–6 位数字'));
       return;
     }
     final ok = await widget.state.verifyAppLockPin(value);
@@ -309,7 +310,7 @@ class _PinPromptDialogState extends State<_PinPromptDialog> {
       return;
     }
     setState(() {
-      _error = 'PIN 不对';
+      _error = context.t('PIN 不对');
       _pin.clear();
     });
   }
@@ -347,11 +348,11 @@ class _PinPromptDialogState extends State<_PinPromptDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('取消'),
+          child: Text(context.t('取消')),
         ),
         FilledButton(
           onPressed: () => unawaited(_confirm()),
-          child: const Text('确认'),
+          child: Text(context.t('确认')),
         ),
       ],
     );
@@ -361,12 +362,13 @@ class _PinPromptDialogState extends State<_PinPromptDialog> {
 /// 新 PIN 要输两遍：只给一次机会的话，输错一位就再也解不开。
 Future<String?> showPinSetupDialog(
   BuildContext context, {
-  String title = '设置应用锁 PIN',
+  String? title,
 }) async {
   return showDialog<String>(
     context: context,
     barrierDismissible: false,
-    builder: (context) => _PinSetupDialog(title: title),
+    builder: (context) =>
+        _PinSetupDialog(title: title ?? context.t('设置应用锁 PIN')),
   );
 }
 
@@ -394,11 +396,11 @@ class _PinSetupDialogState extends State<_PinSetupDialog> {
   void _confirm() {
     final first = _first.text;
     if (!PinLock.isValid(first)) {
-      setState(() => _error = 'PIN 是 4–6 位数字');
+      setState(() => _error = context.t('PIN 是 4–6 位数字'));
       return;
     }
     if (first != _second.text) {
-      setState(() => _error = '两次输入不一致');
+      setState(() => _error = context.t('两次输入不一致'));
       return;
     }
     Navigator.of(context).pop(first);
@@ -414,7 +416,7 @@ class _PinSetupDialogState extends State<_PinSetupDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('PIN 只保存在本机，不会写进配置备份。忘记后只能清掉应用数据。'),
+            Text(context.t('PIN 只保存在本机，不会写进配置备份。忘记后只能清掉应用数据。')),
             const SizedBox(height: 12),
             TextField(
               controller: _first,
@@ -426,7 +428,7 @@ class _PinSetupDialogState extends State<_PinSetupDialog> {
                 LengthLimitingTextInputFormatter(6),
               ],
               decoration: InputDecoration(
-                labelText: '新 PIN（4–6 位数字）',
+                labelText: context.t('新 PIN（4–6 位数字）'),
                 errorText: _error,
               ),
             ),
@@ -440,7 +442,7 @@ class _PinSetupDialogState extends State<_PinSetupDialog> {
                 FilteringTextInputFormatter.digitsOnly,
                 LengthLimitingTextInputFormatter(6),
               ],
-              decoration: const InputDecoration(labelText: '再输一次'),
+              decoration: InputDecoration(labelText: context.t('再输一次')),
               onSubmitted: (_) => _confirm(),
             ),
           ],
@@ -449,9 +451,9 @@ class _PinSetupDialogState extends State<_PinSetupDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('取消'),
+          child: Text(context.t('取消')),
         ),
-        FilledButton(onPressed: _confirm, child: const Text('保存')),
+        FilledButton(onPressed: _confirm, child: Text(context.t('保存'))),
       ],
     );
   }

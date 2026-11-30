@@ -41,6 +41,31 @@ class MergedChannel {
     }
     return seen;
   }
+
+  /// 汇总同一台全部候选路里的台标地址（主路优先，gitee/imgur 等易失效域名靠后）。
+  List<String> get logoCandidates {
+    final reliable = <String>[];
+    final fallback = <String>[];
+    final seen = <String>{};
+    void add(String? raw) {
+      final url = raw?.trim();
+      if (url == null || url.isEmpty || !seen.add(url)) return;
+      final lower = url.toLowerCase();
+      // imgur 在国内返回区域限制紫图（HTTP 200），直接跳过避免遮挡正常台标。
+      if (lower.contains('imgur.com')) return;
+      if (lower.contains('gitee.com')) {
+        fallback.add(url);
+      } else {
+        reliable.add(url);
+      }
+    }
+
+    add(primary.channel.logo);
+    for (final route in routes) {
+      add(route.channel.logo);
+    }
+    return [...reliable, ...fallback];
+  }
 }
 
 /// 单台最多保留的备用路线数（10–15 路区间），避免聚合多源后列表过长。
@@ -75,6 +100,9 @@ List<StoredChannel> channelSourceRoutes(
   return routes;
 }
 
+bool _isTailChannel(String name) =>
+    name.contains('伴音') || name.contains('半音') || name.contains('支持');
+
 /// 按合并键分组并挑出每组的默认路。
 ///
 /// [preferred] 是用户记下的「合并键 → 订阅里的原地址」；记下的那一路已经不在列表里时
@@ -89,10 +117,17 @@ List<MergedChannel> mergeChannels(
   for (final item in channels) {
     groups.putIfAbsent(channelMergeKey(item.channel.name), () => []).add(item);
   }
-  return [
-    for (final entry in groups.entries)
-      _build(entry.key, entry.value, preferred, probe),
-  ];
+  final normal = <MergedChannel>[];
+  final tail = <MergedChannel>[];
+  for (final entry in groups.entries) {
+    final built = _build(entry.key, entry.value, preferred, probe);
+    if (_isTailChannel(built.primary.channel.name)) {
+      tail.add(built);
+    } else {
+      normal.add(built);
+    }
+  }
+  return [...normal, ...tail];
 }
 
 MergedChannel _build(String key, List<StoredChannel> routes,

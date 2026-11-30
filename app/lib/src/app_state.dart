@@ -78,6 +78,7 @@ class AppState extends ChangeNotifier {
   String sourcesDirectory = '';
 
   List<StoredChannel> channels = const [];
+  bool channelsLoaded = false;
 
   /// 频道页合并行的缓存；按分组、同名合并两档都读它。
   List<MergedChannel> merged = const [];
@@ -101,6 +102,7 @@ class AppState extends ChangeNotifier {
             mergeChannels(channels, preferred: routePrefs, probe: channelProbe);
         _mergedDirty = false;
       } else if (!_mergingAsync) {
+        merged = const [];
         _mergingAsync = true;
         final gen = ++_mergeGen;
         final chSnap = channels;
@@ -173,7 +175,11 @@ class AppState extends ChangeNotifier {
   String appLocale = '';
   static const _appLocaleKey = 'app_locale';
 
-  AppStrings get strings => AppStrings.fromCode(appLocale);
+  AppStrings get strings {
+    final s = AppStrings.fromCode(appLocale);
+    AppStrings.current = s;
+    return s;
+  }
 
   Locale? get effectiveLocale =>
       appLocale.isEmpty ? null : Locale(appLocale);
@@ -183,6 +189,7 @@ class AppState extends ChangeNotifier {
     final next = supportedAppLocales.contains(normalized) ? normalized : '';
     if (appLocale == next) return;
     appLocale = next;
+    AppStrings.current = AppStrings.fromCode(appLocale);
     await db.setMeta(_appLocaleKey, next);
     notifyListeners();
   }
@@ -531,24 +538,34 @@ class AppState extends ChangeNotifier {
   }
 
   /// 启动：先把库里已有的东西铺出来，网络刷新交给用户或后台。
-  Future<void> bootstrap() async {
+  Future<void> bootstrap({bool deferChannels = false}) async {
     await _loadSettings();
     await _loadSources();
     await _adoptSourcesDirectory();
     await loadSourceHealth();
-    await _loadChannels();
-    await _loadEpg();
+    if (deferChannels) {
+      unawaited(Future<void>.delayed(Duration.zero, _loadChannels));
+    } else {
+      await _loadChannels();
+    }
     await loadEpgSources();
     await _loadHistory();
     await services.load();
-    if (supportsLocalScripts) await services.startAutoRuns();
+    // EPG 索引构建、本地脚本自启、开机巡检与静默刷新均延后到首帧渲染之后，
+    // 避免启动阶段与界面争抢主线程和磁盘/网络 IO。
+    unawaited(Future<void>.delayed(
+        const Duration(milliseconds: 250), _loadEpg));
+    if (supportsLocalScripts) {
+      unawaited(Future<void>.delayed(
+          const Duration(milliseconds: 400), services.startAutoRuns));
+    }
     // 注册表查询别挡在启动路径上，值到了再刷新开关。
     unawaited(refreshLaunchAtStartup());
-    // 开机巡检：脚本源停没停、订阅地址还取不取到频道，用户不该靠挨个点才知道。
-    // 放在启动末尾且不 await，慢源不会拖住界面。
-    if (autoCheckSources) unawaited(checkSources());
-    // 每次启动自动静默拉取节目单，并每 6 小时静默刷新一次订阅与节目单。
-    unawaited(_startupEpgRefresh());
+    // 开机巡检与静默节目单刷新延后 3 秒执行，保证打开软件后立即可交互。
+    unawaited(Future<void>.delayed(const Duration(seconds: 3), () async {
+      if (autoCheckSources) unawaited(checkSources());
+      unawaited(_startupEpgRefresh());
+    }));
     _autoRefreshTimer?.cancel();
     _autoRefreshTimer = Timer.periodic(
       autoRefreshInterval,
@@ -579,16 +596,17 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _loadSettings() async {
-    final raw = await db.meta(_globalHeadersKey);
+    final m = await db.allMeta();
+    final raw = m[_globalHeadersKey];
     globalHeaders = raw == null ? const {} : parseHeaderLines(raw);
-    final mode = await db.meta(_themeModeKey);
+    final mode = m[_themeModeKey];
     if (mode != null && const ['system', 'light', 'dark'].contains(mode)) {
       themeMode = mode;
     }
-    final theme = await db.meta(_visualThemeKey);
+    final theme = m[_visualThemeKey];
+    final migrated = m[_visualThemeMigratedKey] == '1';
     if (theme != null && visualThemes.contains(theme)) {
       // 旧库里的 `fluent` 是那一版的默认值；升级到央视频基调时只迁移这一次。
-      final migrated = await db.meta(_visualThemeMigratedKey) == '1';
       if (theme == 'fluent' && !migrated) {
         visualTheme = 'yangshipin';
         await db.setMeta(_visualThemeKey, visualTheme);
@@ -596,53 +614,51 @@ class AppState extends ChangeNotifier {
         visualTheme = theme;
       }
     }
-    if (await db.meta(_visualThemeMigratedKey) != '1') {
+    if (!migrated) {
       await db.setMeta(_visualThemeMigratedKey, '1');
     }
-    final groupMode = await db.meta(_channelGroupModeKey);
+    final groupMode = m[_channelGroupModeKey];
     if (groupMode != null && channelGroupModes.contains(groupMode)) {
       channelGroupMode = groupMode;
     }
-    final material = await db.meta(_paneMaterialKey);
+    final material = m[_paneMaterialKey];
     if (material != null && paneMaterials.contains(material)) {
       paneMaterial = material;
     }
     // 空串是「跟随系统」写回去的样子；不在色板里的旧值直接忽略。
-    final accent = await db.meta(_accentSeedKey);
+    final accent = m[_accentSeedKey];
     if (accent != null && accentSeeds.contains(accent)) accentSeed = accent;
-    final loc = (await db.meta(_appLocaleKey) ?? '').trim().toLowerCase();
+    final loc = (m[_appLocaleKey] ?? '').trim().toLowerCase();
     appLocale = supportedAppLocales.contains(loc) ? loc : '';
-    sourcesDirectory = (await db.meta(_sourcesDirectoryKey) ?? '').trim();
-    appLockEnabled = (await db.meta(_appLockEnabledKey)) == '1';
-    _appLockSalt = (await db.meta(_appLockSaltKey) ?? '').trim();
-    _appLockHash = (await db.meta(_appLockHashKey) ?? '').trim();
+    sourcesDirectory = (m[_sourcesDirectoryKey] ?? '').trim();
+    appLockEnabled = m[_appLockEnabledKey] == '1';
+    _appLockSalt = (m[_appLockSaltKey] ?? '').trim();
+    _appLockHash = (m[_appLockHashKey] ?? '').trim();
     if (!hasAppLock) appLockEnabled = false;
-    childLockOn = (await db.meta(_childLockOnKey)) == '1';
-    final lockedGroups = await db.meta(_childLockGroupsKey);
-    childLockGroups = _decodeLockedGroups(lockedGroups);
+    childLockOn = m[_childLockOnKey] == '1';
+    childLockGroups = _decodeLockedGroups(m[_childLockGroupsKey]);
     if (childLockGroups.isEmpty) childLockOn = false;
     _childUnlocked = false;
-    channelSubtitles = _decodeSubtitleMap(await db.meta(_channelSubtitlesKey));
+    channelSubtitles = _decodeSubtitleMap(m[_channelSubtitlesKey]);
     subtitleFontSize =
-        (double.tryParse(await db.meta(_subtitleFontSizeKey) ?? '') ?? 30)
+        (double.tryParse(m[_subtitleFontSizeKey] ?? '') ?? 30)
             .clamp(18.0, 46.0);
     playback.subtitleFontSize = subtitleFontSize;
-    officialFavorites = (await db.meta(_officialFavoritesKey) ?? '')
+    officialFavorites = (m[_officialFavoritesKey] ?? '')
         .split(',')
         .map((pid) => pid.trim())
         .where((pid) => pid.isNotEmpty)
         .toList();
-    officialLastPid = (await db.meta(_officialLastPidKey) ?? '').trim();
-    panePinned = (await db.meta(_panePinnedKey)) != '0';
+    officialLastPid = (m[_officialLastPidKey] ?? '').trim();
+    panePinned = m[_panePinnedKey] != '0';
     playerVolume =
-        (double.tryParse(await db.meta(_playerVolumeKey) ?? '') ?? 40)
-            .clamp(0.0, 100.0);
-    compactLayout = (await db.meta(_compactLayoutKey)) != '0';
-    resumePlayback = (await db.meta(_resumeKey)) != '0';
-    autoReconnect = (await db.meta(_autoReconnectKey)) != '0';
+        (double.tryParse(m[_playerVolumeKey] ?? '') ?? 40).clamp(0.0, 100.0);
+    compactLayout = m[_compactLayoutKey] != '0';
+    resumePlayback = m[_resumeKey] != '0';
+    autoReconnect = m[_autoReconnectKey] != '0';
     playback.autoReconnect = autoReconnect;
-    autoCheckSources = (await db.meta(_autoCheckKey)) != '0';
-    indexUrl = (await db.meta(_indexUrlKey))?.trim() ??
+    autoCheckSources = m[_autoCheckKey] != '0';
+    indexUrl = (m[_indexUrlKey])?.trim() ??
         // 没填过就用预置的第一条：开箱能搜台，界面上随时可换。
         (indexPresets.first.url);
   }
@@ -721,20 +737,22 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _loadChannels() async {
+  Future<void> _loadChannels({bool reloadMeta = true}) async {
     _mergeGen++;
     _mergingAsync = false;
     final bySource = groupChannelsBySource;
-    allGroups = await db.groups();
-    // 儿童锁锁住的分组在列表、搜索与换台里都不该出现；解锁以后再放回来。
-    groups = [
-      for (final name in allGroups)
-        if (!isGroupLocked(name)) name
-    ];
-    // 选中的分组没了要退回「全部」：把整组挪空以后，页面停在一个点不到的 chips 上
-    // 只会让人以为列表坏了。「未分组」这一档是占位符，不参与这个判断。
-    if (group != null && group != ungroupedGroup && !groups.contains(group)) {
-      group = null;
+    if (reloadMeta) {
+      allGroups = await db.groups();
+      // 儿童锁锁住的分组在列表、搜索与换台里都不该出现；解锁以后再放回来。
+      groups = [
+        for (final name in allGroups)
+          if (!isGroupLocked(name)) name
+      ];
+      // 选中的分组没了要退回「全部」：把整组挪空以后，页面停在一个点不到的 chips 上
+      // 只会让人以为列表坏了。「未分组」这一档是占位符，不参与这个判断。
+      if (group != null && group != ungroupedGroup && !groups.contains(group)) {
+        group = null;
+      }
     }
     final rows = await db.channels(
       // 两个维度互斥：按源时压根不传分组条件，反之亦然，筛不出空交集。
@@ -751,21 +769,26 @@ class AppState extends ChangeNotifier {
       for (final row in rows)
         if (!isGroupLocked(row.channel.group)) row
     ];
-    final meta = await db.groupMeta();
-    groupLabels = {
-      for (final entry in meta.entries)
-        if (entry.value.display != null) entry.key: entry.value.display!,
-    };
-    routePrefs = await db.routePrefs();
+    if (reloadMeta) {
+      final meta = await db.groupMeta();
+      groupLabels = {
+        for (final entry in meta.entries)
+          if (entry.value.display != null) entry.key: entry.value.display!,
+      };
+      routePrefs = await db.routePrefs();
+    }
     // 列表换了、偏好换了都要重算合并结果；但只在这里标脏，
     // 另外两档根本不读这份结果，没必要每刷一次列表都付那份归一化。
     _mergedDirty = true;
-    final lockedGroups = childLockActive && !_childUnlocked
-        ? childLockGroups.toSet()
-        : const <String?>{};
-    channelStats = await db.channelStats(excludeGroups: lockedGroups);
-    channelCounts = await db.channelCounts(excludeGroups: lockedGroups);
-    mediaInfo = await db.allMediaInfo();
+    channelsLoaded = true;
+    if (reloadMeta) {
+      final lockedGroups = childLockActive && !_childUnlocked
+          ? childLockGroups.toSet()
+          : const <String?>{};
+      channelStats = await db.channelStats(excludeGroups: lockedGroups);
+      channelCounts = await db.channelCounts(excludeGroups: lockedGroups);
+      mediaInfo = await db.allMediaInfo();
+    }
     notifyListeners();
     if (epg.programmeCount > 0) {
       unawaited(_rebuildEpgLookupAsync());
@@ -812,7 +835,7 @@ class AppState extends ChangeNotifier {
           tvgName: channel.tvgName,
           channelName: channel.name);
       if (id != null) next[stored.urlKey] = id;
-      if (i > 0 && i % 1000 == 0) {
+      if (i > 0 && i % 250 == 0) {
         await Future<void>.delayed(Duration.zero);
       }
     }
@@ -834,8 +857,8 @@ class AppState extends ChangeNotifier {
     final target = resolveSubscription(urlText);
     if (target == null) {
       error = supportsLocalScripts
-          ? '地址要填 http(s) 链接，或指向本地存在的 .m3u / .m3u8 / .txt / .py / .php 文件'
-          : '本机只支持 http(s) 订阅地址，本地列表与 .py/.php 脚本要在桌面端使用';
+          ? strings.t('地址要填 http(s) 链接，或指向本地存在的 .m3u / .m3u8 / .txt / .py / .php 文件')
+          : strings.t('本机只支持 http(s) 订阅地址，本地列表与 .py/.php 脚本要在桌面端使用');
       notifyListeners();
       return null;
     }
@@ -962,8 +985,8 @@ class AppState extends ChangeNotifier {
     final target = resolveSubscription(url);
     if (target == null) {
       error = supportsLocalScripts
-          ? '要先填一个 http(s) 网页地址，或本地存在的 .txt / .m3u 文件'
-          : '要先填一个 http(s) 网页地址';
+          ? strings.t('要先填一个 http(s) 网页地址，或本地存在的 .txt / .m3u 文件')
+          : strings.t('要先填一个 http(s) 网页地址');
       notifyListeners();
       return const [];
     }
@@ -976,11 +999,11 @@ class AppState extends ChangeNotifier {
           : await loader.fetchText(target, headers: globalHeaders);
       final links = extractPlaylistLinks(text, baseUrl: target);
       if (links.isEmpty) {
-        error = '这个页面里没读到 .m3u / .m3u8 结尾的订阅地址';
+        error = strings.t('这个页面里没读到 .m3u / .m3u8 结尾的订阅地址');
       }
       return links;
     } on Object catch (e) {
-      error = '读这个页面失败：${SourceProbe.describe(e)}';
+      error = strings.t('读这个页面失败：{reason}', {'reason': SourceProbe.describe(e)});
       return const [];
     } finally {
       indexBusy = false;
@@ -1002,15 +1025,15 @@ class AppState extends ChangeNotifier {
   Future<List<StreamChannel>> searchIndex(String query) async {
     final keyword = query.trim();
     if (keyword.isEmpty) {
-      error = '先填要搜的台名';
+      error = strings.t('先填要搜的台名');
       notifyListeners();
       return const [];
     }
     final target = resolveSubscription(indexUrl);
     if (target == null) {
       error = supportsLocalScripts
-          ? '索引地址要填 http(s) 链接，或指向本地存在的 .m3u / .m3u8 / .txt 文件'
-          : '索引地址要填 http(s) 链接';
+          ? strings.t('索引地址要填 http(s) 链接，或指向本地存在的 .m3u / .m3u8 / .txt 文件')
+          : strings.t('索引地址要填 http(s) 链接');
       notifyListeners();
       return const [];
     }
@@ -1018,7 +1041,7 @@ class AppState extends ChangeNotifier {
     if (channels == null) return const [];
     final hits = matchChannels(channels, keyword);
     if (hits.isEmpty) {
-      error = '这份索引里没有台名对上「$keyword」的频道';
+      error = strings.t('这份索引里没有台名对上「{keyword}」的频道', {'keyword': keyword});
       notifyListeners();
     }
     return hits;
@@ -1037,14 +1060,14 @@ class AppState extends ChangeNotifier {
               sourceUrl: target, strict: false)
           : await loader.load(target, headers: globalHeaders, strict: false);
       if (playlist.channels.isEmpty) {
-        error = '这份索引里一条频道都没有';
+        error = strings.t('这份索引里一条频道都没有');
         return null;
       }
       _indexChannels = playlist.channels;
       _indexChannelsFrom = key;
       return _indexChannels;
     } on Object catch (e) {
-      error = '取索引列表失败：$e';
+      error = strings.t('取索引列表失败：{error}', {'error': e});
       return null;
     } finally {
       indexBusy = false;
@@ -1059,7 +1082,7 @@ class AppState extends ChangeNotifier {
   Future<SourceRecord?> importFromIndex(List<StreamChannel> picked,
       {String? title}) async {
     if (picked.isEmpty) {
-      error = '先勾选要接入的频道';
+      error = strings.t('先勾选要接入的频道');
       notifyListeners();
       return null;
     }
@@ -1070,12 +1093,13 @@ class AppState extends ChangeNotifier {
       final dir = await playlistsDirectory();
       final file = File('${dir.path}${Platform.pathSeparator}'
           'index-${DateTime.now().millisecondsSinceEpoch}.m3u');
-      await file.writeAsString(encodeM3U(picked, groupFallback: '索引接入'),
+      await file.writeAsString(
+          encodeM3U(picked, groupFallback: strings.t('索引接入')),
           encoding: utf8);
       // 这条地址是本应用自己写出来的 .m3u，所以不走 resolveSubscription 那道闸：
       // 闸是给「用户填的本地脚本」把关任意代码执行用的，手机端读一份自家列表不该被它挡住。
       final record = await db.addSource(file.uri,
-          title: title ?? '索引接入（${picked.length} 台）');
+          title: title ?? strings.t('索引接入（{count} 台）', {'count': picked.length}));
       await _loadSources();
       final added = await refreshSource(record);
       if (added == null) return record;
@@ -1083,7 +1107,7 @@ class AppState extends ChangeNotifier {
       await refreshEpg();
       return record;
     } on Object catch (e) {
-      error = '接入失败：$e';
+      error = strings.t('接入失败：{error}', {'error': e});
       return null;
     } finally {
       indexBusy = false;
@@ -1101,7 +1125,10 @@ class AppState extends ChangeNotifier {
       return await resolveSourceStore(configured, fallback);
     } on FileSystemException catch (e) {
       // 目录在 U 盘上拔了、盘符没了都会走到这里：接入不该因此整个失败。
-      error = '源列表目录用不了（$configured）：${e.message}；这次先存到默认目录';
+      error = strings.t('源列表目录用不了（{dir}）：{msg}；这次先存到默认目录', {
+        'dir': configured,
+        'msg': e.message,
+      });
       return resolveSourceStore('', fallback);
     }
   }
@@ -1134,7 +1161,10 @@ class AppState extends ChangeNotifier {
     try {
       return await migrateManagedSources(db, from: from, to: target);
     } on FileSystemException catch (e) {
-      error = '索引列表没搬到 ${target.path}：${e.message}';
+      error = strings.t('索引列表没搬到 {path}：{msg}', {
+        'path': target.path,
+        'msg': e.message,
+      });
       return 0;
     }
   }
@@ -1449,6 +1479,7 @@ class AppState extends ChangeNotifier {
           onResult: (item, result) async {
             channelProbe = {...channelProbe, item.urlKey: result};
             _mergedDirty = true;
+    channelsLoaded = true;
             checkedCount++;
             notifyListeners();
           });
@@ -1507,7 +1538,7 @@ class AppState extends ChangeNotifier {
   /// 只对「一句都没听到」的连接失败用这个诊断：源站回了 404、或者连上了不出数据，
   /// 端口明明有人听着，这时候报「服务没运行」会把人引到反方向。
   String _reasonFor(SourceRecord source, ProbeResult result) {
-    final raw = result.error ?? '检测失败';
+    final raw = result.error ?? strings.t('检测失败');
     if (result.answered || !_isLoopback(source.url)) return raw;
     final port = source.url.hasPort ? source.url.port : null;
     final owners = [
@@ -1515,11 +1546,16 @@ class AppState extends ChangeNotifier {
         if (port == null || row.record.port == port) row
     ];
     if (owners.isNotEmpty && !owners.any((row) => row.isLive)) {
-      return '本机脚本服务当前没运行（端口 ${port ?? '未记录'}），'
-          '先在脚本工作区点「启动」。原始原因：$raw';
+      return strings.t('本机脚本服务当前没运行（端口 {port}），先在脚本工作区点「启动」。原始原因：{raw}', {
+        'port': port ?? strings.t('未记录'),
+        'raw': raw,
+      });
     }
     if (owners.isEmpty) {
-      return '本机端口没监听（${port ?? source.url.host}）。原始原因：$raw';
+      return strings.t('本机端口没监听（{host}）。原始原因：{raw}', {
+        'host': port ?? source.url.host,
+        'raw': raw,
+      });
     }
     return raw;
   }
@@ -1533,7 +1569,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> selectGroup(String? value) async {
     group = value;
-    await _loadChannels();
+    notifyListeners();
+    await _loadChannels(reloadMeta: false);
   }
 
   /// 切分组维度：换一套筛选条件，所以两维的选中都清掉，回到「全部」。
@@ -1541,32 +1578,37 @@ class AppState extends ChangeNotifier {
     channelGroupMode = channelGroupModes.contains(value) ? value : 'group';
     group = null;
     sourceFilter = null;
+    notifyListeners();
     await db.setMeta(_channelGroupModeKey, channelGroupMode);
-    await _loadChannels();
+    await _loadChannels(reloadMeta: false);
   }
 
   void selectSource(int? id) {
     sourceFilter = id;
-    unawaited(_loadChannels());
+    notifyListeners();
+    unawaited(_loadChannels(reloadMeta: false));
   }
 
   void setFavoritesOnly(bool value) {
     favoritesOnly = value;
-    unawaited(_loadChannels());
+    notifyListeners();
+    unawaited(_loadChannels(reloadMeta: false));
   }
 
   /// 「只看缺台标的」开关。开着时隐藏的台仍然不出现——整理台标要的是能播的台。
   void setNoLogoOnly(bool value) {
     noLogoOnly = value;
     if (value) hiddenOnly = false;
-    unawaited(_loadChannels());
+    notifyListeners();
+    unawaited(_loadChannels(reloadMeta: false));
   }
 
   /// 「只看已隐藏的」开关，只在「整理」里用得到：不然藏进去的台再也捞不出来。
   void setHiddenOnly(bool value) {
     hiddenOnly = value;
     if (value) noLogoOnly = false;
-    unawaited(_loadChannels());
+    notifyListeners();
+    unawaited(_loadChannels(reloadMeta: false));
   }
 
   /// 分组显示名：改过名用改的，没改过用订阅里那个。「未分组」这一档没有名字可改，给固定文案。
@@ -1579,8 +1621,8 @@ class AppState extends ChangeNotifier {
   void setSearch(String value) {
     search = value;
     _searchDebounce?.cancel();
-    _searchDebounce = Timer(
-        const Duration(milliseconds: 250), () => unawaited(_loadChannels()));
+    _searchDebounce = Timer(const Duration(milliseconds: 250),
+        () => unawaited(_loadChannels(reloadMeta: false)));
     notifyListeners();
   }
 
@@ -1678,7 +1720,10 @@ class AppState extends ChangeNotifier {
             await db.markEpgSourceResult(item.id, fetchedAt: DateTime.now());
           }
         } on Object catch (e) {
-          final message = '节目单 $url 失败：$e';
+          final message = strings.t('节目单 {url} 失败：{error}', {
+            'url': url,
+            'error': e,
+          });
           failures.add(message);
           for (final item in manual.where((s) => s.url == url)) {
             await db.markEpgSourceResult(item.id, error: '$e');
@@ -1826,6 +1871,7 @@ class AppState extends ChangeNotifier {
     ];
     if (playing?.id == stored.id) playing = playing?.withFixedUrl(url);
     _mergedDirty = true;
+    channelsLoaded = true;
     // 抽检结论说的是改之前那个地址，不改就作废；否则新地址会顶着旧地址的红灯。
     if (channelProbe.containsKey(stored.urlKey)) {
       channelProbe = {
@@ -1857,6 +1903,7 @@ class AppState extends ChangeNotifier {
       if (urlKey != null) key: urlKey,
     };
     _mergedDirty = true;
+    channelsLoaded = true;
     notifyListeners();
   }
 
@@ -2200,7 +2247,7 @@ class AppState extends ChangeNotifier {
   Future<void> playHistoryItem(PlayHistoryRecord item) async {
     if (item.kind == 'local') {
       if (!File(item.key).existsSync()) {
-        error = '文件已不存在：${item.key}';
+        error = strings.t('文件已不存在：{path}', {'path': item.key});
         notifyListeners();
         return;
       }
@@ -2494,23 +2541,32 @@ class BackupApplyResult {
   final int settings;
   final int headersApplied;
 
-  List<String> lines() => [
-        if (sourcesAdded + sourcesUpdated > 0)
-          '订阅：新增 $sourcesAdded 个，更新 $sourcesUpdated 个',
-        if (epgSources > 0) '节目单地址：$epgSources 条',
-        if (scriptsAdded > 0) '脚本服务：$scriptsAdded 个',
-        if (scriptsSkipped > 0) '脚本服务：$scriptsSkipped 个没登记，本机不能运行 .py/.php 脚本',
-        if (fixesApplied + fixesMissed > 0)
-          '手动改好的地址：落上 $fixesApplied 条'
-              '${fixesMissed == 0 ? '' : '，还有 $fixesMissed 条要在刷新订阅后再导一次'}',
-        if (favorites > 0) '收藏：$favorites 个',
-        if (hidden > 0) '隐藏的台：$hidden 个',
-        if (groupsTouched > 0) '分组改名与顺序：$groupsTouched 组',
-        if (moved > 0) '单台改的分组：$moved 台',
-        if (routes > 0) '同名台的默认路：$routes 台',
-        if (settings > 0) '界面与播放设置：$settings 项',
-        if (headersApplied > 0) '全局请求头：$headersApplied 条',
-      ];
+  List<String> lines() {
+    final s = AppStrings.current;
+    return [
+      if (sourcesAdded + sourcesUpdated > 0)
+        s.t('订阅：新增 {added} 个，更新 {updated} 个', {
+          'added': sourcesAdded,
+          'updated': sourcesUpdated,
+        }),
+      if (epgSources > 0) s.t('节目单地址：{count} 条', {'count': epgSources}),
+      if (scriptsAdded > 0) s.t('脚本服务：{count} 个', {'count': scriptsAdded}),
+      if (scriptsSkipped > 0)
+        s.t('脚本服务：{count} 个没登记，本机不能运行 .py/.php 脚本',
+            {'count': scriptsSkipped}),
+      if (fixesApplied + fixesMissed > 0)
+        '${s.t('手动改好的地址：落上 {count} 条', {'count': fixesApplied})}'
+            '${fixesMissed == 0 ? '' : s.t('，还有 {count} 条要在刷新订阅后再导一次', {'count': fixesMissed})}',
+      if (favorites > 0) s.t('收藏：{count} 个', {'count': favorites}),
+      if (hidden > 0) s.t('隐藏的台：{count} 个', {'count': hidden}),
+      if (groupsTouched > 0) s.t('分组改名与顺序：{count} 组', {'count': groupsTouched}),
+      if (moved > 0) s.t('单台改的分组：{count} 台', {'count': moved}),
+      if (routes > 0) s.t('同名台的默认路：{count} 台', {'count': routes}),
+      if (settings > 0) s.t('界面与播放设置：{count} 项', {'count': settings}),
+      if (headersApplied > 0)
+        s.t('全局请求头：{count} 条', {'count': headersApplied}),
+    ];
+  }
 
   String describe() => lines().join('；');
 }

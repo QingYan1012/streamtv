@@ -4,6 +4,7 @@
 /// 口径必须一致（缺数据统一显示 `—`，不显示 0 或空串，免得用户以为真的读到了 0）。
 library;
 
+import '../i18n.dart';
 import '../storage/app_database.dart';
 
 /// 缺数据时的占位符；用破折号而不是「未知」，表格列宽不会被撑开。
@@ -51,13 +52,15 @@ String formatResolution(int? width, int? height) {
 
 /// 记录里那条进度：`播到 12:30 / 1:02:00`；没进度就明说没播过。
 String formatProgress(PlayHistoryRecord item) {
+  final s = AppStrings.current;
   final position = item.positionSeconds;
-  if (position == null || position < 1) return '没有可续播的进度';
+  if (position == null || position < 1) return s.t('没有可续播的进度');
   final total = item.durationSeconds;
   final played = formatDuration(position);
   return total == null || total < 1
-      ? '播到 $played'
-      : '播到 $played / ${formatDuration(total)}';
+      ? s.t('播到 {played}', {'played': played})
+      : s.t('播到 {played} / {total}',
+          {'played': played, 'total': formatDuration(total)});
 }
 
 /// 播放进度比例，用于画那条细进度条；数据不全或异常时返回 null 让上层不画。
@@ -91,14 +94,17 @@ List<HistoryDay> groupHistoryByDay(List<PlayHistoryRecord> items,
 
 /// 某一天相对 `now` 的标题；今年之内不写年份，跨年才补上，避免「1月3日」看不出是哪年。
 String dayLabel(DateTime day, DateTime now) {
+  final s = AppStrings.current;
   final today = _startOfDay(now);
   final diff = today.difference(day).inDays;
-  if (diff == 0) return '今天';
-  if (diff == 1) return '昨天';
-  if (diff == 2) return '前天';
-  if (diff < 7) return _weekdays[day.weekday - 1];
-  final text = '${day.month}月${day.day}日';
-  return day.year == now.year ? text : '${day.year}年$text';
+  if (diff == 0) return s.t('今天');
+  if (diff == 1) return s.t('昨天');
+  if (diff == 2) return s.t('前天');
+  if (diff < 7) return s.t(_weekdays[day.weekday - 1]);
+  final text = s.t('{month}月{day}日', {'month': day.month, 'day': day.day});
+  return day.year == now.year
+      ? text
+      : s.t('{year}年{text}', {'year': day.year, 'text': text});
 }
 
 DateTime _startOfDay(DateTime value) =>

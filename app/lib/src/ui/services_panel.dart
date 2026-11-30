@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:streamtv_core/streamtv_core.dart';
 
 import '../app_state.dart';
+import '../i18n.dart';
 import '../scripts/service_manager.dart';
 import 'fluent.dart';
 
@@ -43,7 +44,7 @@ class ServicesPanel extends StatelessWidget {
                             const Icon(LucideIcons.server, size: 20),
                             const SizedBox(width: 8),
                             Expanded(
-                              child: Text('本机脚本服务',
+                              child: Text(context.t('本机脚本服务'),
                                   style:
                                       Theme.of(context).textTheme.titleMedium),
                             ),
@@ -52,7 +53,7 @@ class ServicesPanel extends StatelessWidget {
                         final button = TextButton.icon(
                           onPressed: () => _add(context, state),
                           icon: const Icon(LucideIcons.plus),
-                          label: const Text('登记脚本'),
+                          label: Text(context.t('登记脚本')),
                         );
                         // 超窄屏上标题和按钮同排会把「本机脚本服务」折出一行「务」，
                         // 按钮改到标题下方右对齐。
@@ -72,7 +73,7 @@ class ServicesPanel extends StatelessWidget {
                             const Icon(LucideIcons.server, size: 20),
                             const SizedBox(width: 8),
                             Expanded(
-                              child: Text('本机脚本服务',
+                              child: Text(context.t('本机脚本服务'),
                                   style:
                                       Theme.of(context).textTheme.titleMedium),
                             ),
@@ -82,13 +83,13 @@ class ServicesPanel extends StatelessWidget {
                       },
                     ),
                     Text(
-                      '把 .py / .php 当本地 HTTP 服务常驻运行，起来后可以直接把它的订阅地址加进源列表；'
-                      '关掉应用会停掉子进程。脚本内容不会被修改，执行的是本机文件。',
+                      context.t(
+                          '把 .py / .php 当本地 HTTP 服务常驻运行，起来后可以直接把它的订阅地址加进源列表；关掉应用会停掉子进程。脚本内容不会被修改，执行的是本机文件。'),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 8),
                     if (rows.isEmpty)
-                      Text('还没有登记脚本。登记后点「启动」，端口和接口会自动探出来。',
+                      Text(context.t('还没有登记脚本。登记后点「启动」，端口和接口会自动探出来。'),
                           style: Theme.of(context).textTheme.bodySmall)
                     else
                       for (final row in rows)
@@ -119,7 +120,7 @@ class ServicesPanel extends StatelessWidget {
 
 Future<String?> pickScriptFile() async {
   final files = await FilePicker.pickFiles(
-    dialogTitle: '选择要常驻运行的脚本',
+    dialogTitle: AppStrings.current.t('选择要常驻运行的脚本'),
     type: FileType.custom,
     allowedExtensions: const ['py', 'php'],
   );
@@ -138,7 +139,7 @@ Future<void> _showForm(
     context: context,
     builder: (dialogContext) => StatefulBuilder(
       builder: (dialogContext, setState) => AlertDialog(
-        title: const Text('登记脚本服务'),
+        title: Text(dialogContext.t('登记脚本服务')),
         content: SizedBox(
           width: 420,
           child: Column(
@@ -152,23 +153,25 @@ Future<void> _showForm(
               const SizedBox(height: 12),
               TextField(
                   controller: label,
-                  decoration: const InputDecoration(
-                      labelText: '名称', hintText: '留空用文件名')),
+                  decoration: InputDecoration(
+                      labelText: dialogContext.t('名称'),
+                      hintText: dialogContext.t('留空用文件名'))),
               const SizedBox(height: 10),
               TextField(
                 controller: port,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: '端口',
-                  helperText: 'PHP 必填默认留空自动分配；Python 脚本多用自己写死的端口，留空即可',
+                decoration: InputDecoration(
+                  labelText: dialogContext.t('端口'),
+                  helperText: dialogContext
+                      .t('PHP 必填默认留空自动分配；Python 脚本多用自己写死的端口，留空即可'),
                 ),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 value: lan,
                 onChanged: (value) => setState(() => lan = value),
-                title: const Text('允许局域网访问'),
-                subtitle: const Text('绑定 0.0.0.0，同一网络里的其他设备也能订阅'),
+                title: Text(dialogContext.t('允许局域网访问')),
+                subtitle: Text(dialogContext.t('绑定 0.0.0.0，同一网络里的其他设备也能订阅')),
               ),
             ],
           ),
@@ -176,7 +179,7 @@ Future<void> _showForm(
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('取消')),
+              child: Text(dialogContext.t('取消'))),
           FilledButton(
             onPressed: () async {
               final portValue = int.tryParse(port.text.trim());
@@ -186,10 +189,12 @@ Future<void> _showForm(
               Navigator.pop(dialogContext);
               if (saved != null) {
                 ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(
-                    content: Text('已登记：${saved.label ?? saved.path}')));
+                    content: Text(dialogContext.t('已登记：{name}', {
+                  'name': saved.label ?? saved.path,
+                }))));
               }
             },
-            child: const Text('登记'),
+            child: Text(dialogContext.t('登记')),
           ),
         ],
       ),
@@ -233,7 +238,8 @@ class _ServiceCard extends StatelessWidget {
               ),
               _StatusChip(status: snapshot.status, exitCode: snapshot.exitCode),
               IconButton(
-                tooltip: row.isLive ? '停止服务' : '启动服务',
+                tooltip:
+                    row.isLive ? context.t('停止服务') : context.t('启动服务'),
                 onPressed: () => manager.toggle(record),
                 icon: Icon(row.isLive
                     ? LucideIcons.circle_stop
@@ -246,14 +252,17 @@ class _ServiceCard extends StatelessWidget {
                       final message = await manager.subscribe(row);
                       if (!context.mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                          content: Text(message ?? '已订阅 ${row.primaryUri}')));
+                          content: Text(message ??
+                              context.t('已订阅 {uri}', {'uri': row.primaryUri}))));
                     case 'delete':
                       await manager.remove(record);
                   }
                 },
-                itemBuilder: (context) => const [
-                  PopupMenuItem(value: 'subscribe', child: Text('订阅为源')),
-                  PopupMenuItem(value: 'delete', child: Text('删除登记')),
+                itemBuilder: (context) => [
+                  PopupMenuItem(
+                      value: 'subscribe', child: Text(context.t('订阅为源'))),
+                  PopupMenuItem(
+                      value: 'delete', child: Text(context.t('删除登记'))),
                 ],
               ),
             ],
@@ -276,10 +285,14 @@ class _ServiceCard extends StatelessWidget {
                     text: snapshot.lanUri!.toString(),
                     icon: LucideIcons.network),
               if (row.isLive)
-                Text('已运行 ${_duration(snapshot.uptime(DateTime.now()))}',
+                Text(
+                    context.t('已运行 {duration}', {
+                      'duration': _duration(snapshot.uptime(DateTime.now())),
+                    }),
                     style: theme.textTheme.bodySmall),
               if (snapshot.port != null)
-                Text('端口 ${snapshot.port}', style: theme.textTheme.bodySmall),
+                Text(context.t('端口 {port}', {'port': snapshot.port}),
+                    style: theme.textTheme.bodySmall),
             ],
           ),
           if (snapshot.endpoints.isNotEmpty)
@@ -301,14 +314,16 @@ class _ServiceCard extends StatelessWidget {
                     contentPadding: EdgeInsets.zero,
                     value: record.lan,
                     onChanged: (value) => manager.setLan(record, value),
-                    title: Text('允许局域网', style: theme.textTheme.bodySmall),
+                    title: Text(context.t('允许局域网'),
+                        style: theme.textTheme.bodySmall),
                   );
               Widget auto() => SwitchListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
                     value: record.autoStart,
                     onChanged: (value) => manager.setAutoStart(record, value),
-                    title: Text('开机自启', style: theme.textTheme.bodySmall),
+                    title: Text(context.t('开机自启'),
+                        style: theme.textTheme.bodySmall),
                   );
               // 窄卡片里两个并排会把「允许局域网」逼成两行，改成上下两条。
               if (constraints.maxWidth < 420) {
@@ -403,7 +418,8 @@ class _ScriptPreviewState extends State<_ScriptPreview> {
       // Windows 上写的脚本常是 CRLF，不折成 \n 会在行尾多出一个方块。
       _lines = text.replaceAll('\r\n', '\n').replaceAll('\r', '\n').split('\n');
     } on FileSystemException catch (error) {
-      _error = '读不到脚本：${error.osError?.message ?? error.message}';
+      _error = context.t('读不到脚本：{error}',
+          {'error': error.osError?.message ?? error.message});
     }
     if (!mounted) return;
     setState(() => _loading = false);
@@ -426,7 +442,8 @@ class _ScriptPreviewState extends State<_ScriptPreview> {
             icon: Icon(
                 _open ? LucideIcons.chevron_up : LucideIcons.chevron_down,
                 size: 16),
-            label: Text(_open ? '收起脚本内容' : '查看脚本内容'),
+            label: Text(
+                _open ? context.t('收起脚本内容') : context.t('查看脚本内容')),
           ),
         ),
         if (_open)
@@ -447,7 +464,7 @@ class _ScriptPreviewState extends State<_ScriptPreview> {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
-              '只读预览。改完脚本要回自己的编辑器保存，再点「停止服务」「启动服务」才会重跑。',
+              context.t('只读预览。改完脚本要回自己的编辑器保存，再点「停止服务」「启动服务」才会重跑。'),
               style: theme.textTheme.bodySmall
                   ?.copyWith(color: scheme.onSurfaceVariant),
             ),
@@ -506,8 +523,10 @@ class _ScriptPreviewState extends State<_ScriptPreview> {
               padding: EdgeInsets.only(left: gutter.toDouble() + 8),
               child: Text(
                 _truncated
-                    ? '……（文件较大，只读到前 ${_maxBytes ~/ 1024} KB）'
-                    : '……（共 ${lines.length} 行，只预览前 $_maxLines 行）',
+                    ? context.t('……（文件较大，只读到前 {kb} KB）',
+                        {'kb': _maxBytes ~/ 1024})
+                    : context.t('……（共 {total} 行，只预览前 {shown} 行）',
+                        {'total': lines.length, 'shown': _maxLines}),
                 style: number,
               ),
             ),
@@ -526,14 +545,16 @@ class _StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, color) = switch (status) {
-      ServiceStatus.running => ('运行中', Colors.green),
-      ServiceStatus.starting => ('启动中', Colors.amber),
+      ServiceStatus.running => (context.t('运行中'), Colors.green),
+      ServiceStatus.starting => (context.t('启动中'), Colors.amber),
       ServiceStatus.failed => (
-          exitCode == null ? '失败' : '退出码 $exitCode',
+          exitCode == null
+              ? context.t('失败')
+              : context.t('退出码 {code}', {'code': exitCode}),
           Colors.red
         ),
-      ServiceStatus.stopped => ('已停止', Colors.grey),
-      ServiceStatus.idle => ('未启动', Colors.blueGrey),
+      ServiceStatus.stopped => (context.t('已停止'), Colors.grey),
+      ServiceStatus.idle => (context.t('未启动'), Colors.blueGrey),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -561,7 +582,8 @@ class _Copyable extends StatelessWidget {
         await Clipboard.setData(ClipboardData(text: text));
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('已复制 $text'), duration: const Duration(seconds: 2)));
+            content: Text(context.t('已复制 {text}', {'text': text})),
+            duration: const Duration(seconds: 2)));
       },
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -591,7 +613,8 @@ class _EndpointChip extends StatelessWidget {
         await Clipboard.setData(ClipboardData(text: full));
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('已复制 $full'), duration: const Duration(seconds: 2)));
+            content: Text(context.t('已复制 {text}', {'text': full})),
+            duration: const Duration(seconds: 2)));
       },
     );
   }

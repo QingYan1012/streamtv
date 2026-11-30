@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../app_state.dart';
+import '../i18n.dart';
 import 'fluent.dart';
 import 'format.dart';
 import 'player_page.dart';
@@ -40,15 +41,15 @@ class _HistoryPageState extends State<HistoryPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('清空播放记录'),
-        content: const Text('清空后「继续观看」和自动续播的起点都会没了，源和频道本身不受影响。'),
+        title: Text(dialogContext.t('清空播放记录')),
+        content: Text(dialogContext.t('清空后「继续观看」和自动续播的起点都会没了，源和频道本身不受影响。')),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('取消')),
+              child: Text(dialogContext.t('取消'))),
           FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('清空')),
+              child: Text(dialogContext.t('清空'))),
         ],
       ),
     );
@@ -116,7 +117,7 @@ class _HistoryPageState extends State<HistoryPage> {
                   Expanded(
                     child: SearchBar(
                       controller: _search,
-                      hintText: '按名称筛选记录',
+                      hintText: context.t('按名称筛选记录'),
                       leading: const Padding(
                           padding: EdgeInsets.only(left: Fluent.gapMd),
                           child: Icon(LucideIcons.search)),
@@ -134,14 +135,16 @@ class _HistoryPageState extends State<HistoryPage> {
                   ),
                   const SizedBox(width: Fluent.gapSm),
                   IconButton(
-                    tooltip: _resumableOnly ? '显示全部记录' : '只看能续播的',
+                    tooltip: _resumableOnly
+                        ? context.t('显示全部记录')
+                        : context.t('只看能续播的'),
                     isSelected: _resumableOnly,
                     onPressed: () =>
                         setState(() => _resumableOnly = !_resumableOnly),
                     icon: const Icon(LucideIcons.bookmark),
                   ),
                   IconButton(
-                    tooltip: '清空播放记录',
+                    tooltip: context.t('清空播放记录'),
                     onPressed: state.history.isEmpty ? null : _clear,
                     icon: const Icon(LucideIcons.trash),
                   ),
@@ -153,8 +156,8 @@ class _HistoryPageState extends State<HistoryPage> {
                   ? Center(
                       child: Text(
                           state.history.isEmpty
-                              ? '还没有播放记录，播过的频道和文件会按天列在这里。'
-                              : '当前筛选下没有记录',
+                              ? context.t('还没有播放记录，播过的频道和文件会按天列在这里。')
+                              : context.t('当前筛选下没有记录'),
                           style: Theme.of(context).textTheme.bodySmall),
                     )
                   : ListView(
@@ -189,7 +192,7 @@ class _HistoryRow extends StatelessWidget {
     final subtitle = [
       formatProgress(item),
       if (item.groupName != null) item.groupName!,
-      '看过 ${item.plays} 次',
+      context.t('看过 {count} 次', {'count': item.plays}),
     ].join('  ·  ');
     return Card(
       child: ListTile(
@@ -224,7 +227,7 @@ class _HistoryRow extends StatelessWidget {
                 style: theme.textTheme.bodySmall
                     ?.copyWith(color: scheme.onSurfaceVariant)),
             PopupMenuButton<String>(
-              tooltip: '更多操作',
+              tooltip: context.t('更多操作'),
               onSelected: (value) => switch (value) {
                 'play' => onPlay(),
                 _ => onRemove(),
@@ -233,16 +236,16 @@ class _HistoryRow extends StatelessWidget {
                 PopupMenuItem(
                     value: 'play',
                     enabled: item.resumeFrom != null,
-                    child: const ListTile(
+                    child: ListTile(
                         dense: true,
-                        leading: Icon(LucideIcons.play, size: 18),
-                        title: Text('接着上次播'))),
-                const PopupMenuItem(
+                        leading: const Icon(LucideIcons.play, size: 18),
+                        title: Text(context.t('接着上次播')))),
+                PopupMenuItem(
                     value: 'remove',
                     child: ListTile(
                         dense: true,
-                        leading: Icon(LucideIcons.trash, size: 18),
-                        title: Text('删除这条记录'))),
+                        leading: const Icon(LucideIcons.trash, size: 18),
+                        title: Text(context.t('删除这条记录')))),
               ],
             ),
           ],

@@ -564,7 +564,7 @@ class _PaneBrand extends StatelessWidget {
               width: 34,
               height: 30,
               child: IconButton(
-                tooltip: '展开侧栏',
+                tooltip: context.t('展开侧栏'),
                 onPressed: onTogglePin,
                 padding: EdgeInsets.zero,
                 iconSize: 18,
@@ -605,7 +605,7 @@ class _PaneBrand extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: '收起侧栏',
+            tooltip: context.t('收起侧栏'),
             onPressed: onTogglePin,
             icon: const Icon(LucideIcons.panel_left_close),
           ),
@@ -651,12 +651,12 @@ class _PaneMaterialPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final label = mica ? '面材质：跟随 Mica' : '面材质：实心';
+    final label = mica ? context.t('面材质：跟随 Mica') : context.t('面材质：实心');
     final icon =
         Icon(LucideIcons.layers, size: 15, color: scheme.onSurfaceVariant);
     if (!open) {
       return IconButton(
-        tooltip: '$label（点按切换）',
+        tooltip: context.t('{label}（点按切换）', {'label': label}),
         onPressed: onTap,
         padding: EdgeInsets.zero,
         constraints: const BoxConstraints.tightFor(width: 26, height: 26),
@@ -1072,10 +1072,14 @@ class _SourceStatus extends StatelessWidget {
     final sources = state.sources;
     final enabled = sources.where((source) => source.enabled).length;
     final label = sources.isEmpty
-        ? (compact ? '无源' : '还没有订阅源')
+        ? (compact ? context.t('无源') : context.t('还没有订阅源'))
         : compact
-            ? '$enabled/${sources.length} 源'
-            : '已连接 $enabled 个源${enabled == sources.length ? '' : ' / 共 ${sources.length} 个'}';
+            ? context.t('{enabled}/{total} 源',
+                {'enabled': enabled, 'total': sources.length})
+            : enabled == sources.length
+                ? context.t('已连接 {enabled} 个源', {'enabled': enabled})
+                : context.t('已连接 {enabled} 个源 / 共 {total} 个',
+                    {'enabled': enabled, 'total': sources.length});
     final color = sources.isEmpty
         ? scheme.outline
         : enabled == 0
@@ -1084,11 +1088,11 @@ class _SourceStatus extends StatelessWidget {
                 ? const Color(0xFFE8A33D)
                 : const Color(0xFF4CAF6D);
     final detail = sources.isEmpty
-        ? '到「源」页添加 M3U 地址或挂载本机脚本'
+        ? context.t('到「源」页添加 M3U 地址或挂载本机脚本')
         : [
             for (final source in sources)
               '${source.enabled ? '●' : '○'} ${source.title ?? source.url}'
-                  ' · ${state.channelCounts[source.id] ?? 0} 台',
+                  '${context.t(' · {count} 台', {'count': state.channelCounts[source.id] ?? 0})}',
           ].join('\n');
     return Tooltip(
       message: detail,
@@ -1314,7 +1318,9 @@ class _MiniPlayerState extends State<_MiniPlayer> {
                                 ),
                                 const SizedBox(width: 5),
                                 Text(
-                                  state.playback.isLive ? '正在直播' : '点播播放',
+                                  state.playback.isLive
+                                      ? context.t('正在直播')
+                                      : context.t('点播播放'),
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     color: scheme.onSurfaceVariant,
                                     fontSize: 10.5,
@@ -1326,7 +1332,9 @@ class _MiniPlayerState extends State<_MiniPlayer> {
                         ),
                       ),
                       IconButton(
-                        tooltip: state.playback.isPlaying ? '暂停' : '继续',
+                        tooltip: state.playback.isPlaying
+                            ? context.t('暂停')
+                            : context.t('继续'),
                         visualDensity: VisualDensity.compact,
                         constraints: const BoxConstraints.tightFor(
                             width: 34, height: 34),
@@ -1341,7 +1349,7 @@ class _MiniPlayerState extends State<_MiniPlayer> {
                             size: 16),
                       ),
                       IconButton(
-                        tooltip: '停止播放',
+                        tooltip: context.t('停止播放'),
                         visualDensity: VisualDensity.compact,
                         constraints: const BoxConstraints.tightFor(
                             width: 34, height: 34),

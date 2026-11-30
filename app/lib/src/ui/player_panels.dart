@@ -10,6 +10,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:streamtv_core/streamtv_core.dart';
 
 import '../app_state.dart';
+import '../i18n.dart';
 import 'dpad.dart';
 import 'fluent.dart';
 import 'liquid_glass.dart';
@@ -117,11 +118,12 @@ String _clock(DateTime value) =>
     '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}';
 
 String _dayLabel(DateTime day, DateTime now) {
+  final s = AppStrings.current;
   final today = DateTime(now.year, now.month, now.day);
   final diff = day.difference(today).inDays;
-  if (diff == 0) return '今天';
-  if (diff == 1) return '明天';
-  if (diff == -1) return '昨天';
+  if (diff == 0) return s.t('今天');
+  if (diff == 1) return s.t('明天');
+  if (diff == -1) return s.t('昨天');
   return '${day.month}/${day.day}';
 }
 
@@ -280,16 +282,29 @@ class _ChannelDrawerState extends State<ChannelDrawer> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _revealCurrent());
   }
 
+  List<StoredChannel> _mergedChannels(AppState state) {
+    final merged = state.channelRows();
+    if (merged.isEmpty) return state.channels;
+    return [for (final m in merged) m.primary];
+  }
+
+  bool _isRowPlaying(StoredChannel row, StoredChannel? playing) {
+    if (playing == null) return false;
+    if (sameDrawerChannel(row, playing)) return true;
+    return channelMergeKey(row.channel.name) ==
+        channelMergeKey(playing.channel.name);
+  }
+
   void _revealCurrent() {
     _revealScheduled = false;
     final playing = widget.state.playing;
     if (playing == null || !_scroll.hasClients) return;
-    final base = _favoritesOnly
-        ? widget.state.channels.where((c) => c.isFavorite).toList()
-        : widget.state.channels;
+    final all = _mergedChannels(widget.state);
+    final base =
+        _favoritesOnly ? all.where((c) => c.isFavorite).toList() : all;
     final rows = drawerRows(filterDrawerChannels(base, _query.text));
-    final index = rows.indexWhere(
-        (row) => row.stored != null && sameDrawerChannel(row.stored!, playing));
+    final index = rows
+        .indexWhere((row) => row.stored != null && _isRowPlaying(row.stored!, playing));
     if (index < 0) {
       // 列表还是空的时候挂着等下一次刷新；只是被搜索/收藏筛掉了就不等了。
       if (rows.isNotEmpty) _revealPending = false;
@@ -315,9 +330,10 @@ class _ChannelDrawerState extends State<ChannelDrawer> {
       builder: (context, _) {
         final state = widget.state;
         final stored = state.playing;
+        final all = _mergedChannels(state);
         final favorites =
-            state.channels.where((channel) => channel.isFavorite).toList();
-        final base = _favoritesOnly ? favorites : state.channels;
+            all.where((channel) => channel.isFavorite).toList();
+        final base = _favoritesOnly ? favorites : all;
         final items = filterDrawerChannels(base, _query.text);
         final rows = drawerRows(items);
         final counts = <String, int>{};
@@ -325,8 +341,14 @@ class _ChannelDrawerState extends State<ChannelDrawer> {
           final group = item.channel.group ?? '';
           counts[group] = (counts[group] ?? 0) + 1;
         }
-        final number =
-            stored == null ? null : drawerChannelNumber(state.channels, stored);
+        final number = stored == null
+            ? null
+            : (() {
+                for (var i = 0; i < all.length; i++) {
+                  if (_isRowPlaying(all[i], stored)) return i + 1;
+                }
+                return drawerChannelNumber(all, stored);
+              })();
         final playingKey =
             stored == null ? null : '${stored.sourceId}:${stored.id}';
         if (widget.open && playingKey != _lastPlayingKey) {
@@ -339,17 +361,19 @@ class _ChannelDrawerState extends State<ChannelDrawer> {
         }
         final current = stored == null ? null : state.current(stored);
         final emptyText = _favoritesOnly && favorites.isEmpty
-            ? '还没有收藏频道\n点每个频道右侧的星标即可收藏'
-            : '没有匹配的频道';
+            ? context.t('还没有收藏频道\n点每个频道右侧的星标即可收藏')
+            : context.t('没有匹配的频道');
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _DrawerHead(
-              title: '频道列表',
+              title: context.t('频道列表'),
               onClose: widget.onClose,
               actions: [
                 IconButton(
-                  tooltip: _searchOpen ? '收起搜索' : '搜索频道',
+                  tooltip: _searchOpen
+                      ? context.t('收起搜索')
+                      : context.t('搜索频道'),
                   onPressed: _toggleSearch,
                   icon: Icon(Symbols.search_rounded,
                       size: 18,
@@ -361,22 +385,24 @@ class _ChannelDrawerState extends State<ChannelDrawer> {
             ),
             _ChannelHero(
               number: number,
-              name: stored?.channel.name ?? '没有在播的台',
+              name: stored == null
+                  ? context.t('没有在播的台')
+                  : cleanChannelDisplayName(stored.channel.name),
               detail: stored == null
-                  ? '暂时没有正在播放的频道'
+                  ? context.t('暂时没有正在播放的频道')
                   : state.playback.isLive
                       ? (current == null
-                          ? '正在直播 · 订阅源'
+                          ? context.t('正在直播 · 订阅源')
                           : '${_clock(current.start)} ${current.title}')
-                      : '正在播放',
+                      : context.t('正在播放'),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
               child: Row(
                 children: [
                   _PanelTab(
-                    label: '全部',
-                    count: state.channels.length,
+                    label: context.t('全部'),
+                    count: all.length,
                     selected: !_favoritesOnly,
                     onTap: () {
                       setState(() => _favoritesOnly = false);
@@ -386,7 +412,7 @@ class _ChannelDrawerState extends State<ChannelDrawer> {
                   ),
                   const SizedBox(width: 6),
                   _PanelTab(
-                    label: '收藏',
+                    label: context.t('收藏'),
                     count: favorites.length,
                     selected: _favoritesOnly,
                     onTap: () {
@@ -396,7 +422,7 @@ class _ChannelDrawerState extends State<ChannelDrawer> {
                     },
                   ),
                   const Spacer(),
-                  Text('${items.length} 台',
+                  Text(context.t('{count} 台', {'count': items.length}),
                       style: const TextStyle(
                           color: Color(0x66FFFFFF), fontSize: 11)),
                 ],
@@ -431,18 +457,17 @@ class _ChannelDrawerState extends State<ChannelDrawer> {
                           final stored = row.stored;
                           if (stored == null) {
                             return _GroupHeader(
-                              label: row.group ?? '未分组',
+                              label: row.group ?? context.t('未分组'),
                               count: counts[row.group ?? ''] ?? 0,
                             );
                           }
-                          final playing = state.playing != null &&
-                              sameDrawerChannel(stored, state.playing!);
+                          final playing = _isRowPlaying(stored, state.playing);
                           return _ChannelRow(
                             // 各家列表里有一址两台的条目，再给其它行按地址配 key
                             // 会在同一屏出现重复 Key，整块列表都建不出来。
                             key: playing ? _playingKey : null,
                             stored: stored,
-                            number: drawerChannelNumber(state.channels, stored),
+                            number: drawerChannelNumber(all, stored),
                             isPlaying: playing,
                             onTap: () => widget.onPick(stored),
                             onFavorite: () => state.toggleFavorite(stored),
@@ -541,7 +566,8 @@ class _ChannelRow extends StatelessWidget {
           Expanded(
             child: DpadItem(
               onTap: onTap,
-              semanticLabel: '切换到 ${stored.channel.name}',
+              semanticLabel:
+                  context.t('切换到 {name}', {'name': stored.channel.name}),
               child: Padding(
                 padding: const EdgeInsets.only(left: 10),
                 child: Row(
@@ -563,7 +589,7 @@ class _ChannelRow extends StatelessWidget {
                     ),
                     Expanded(
                       child: Text(
-                        stored.channel.name,
+                        cleanChannelDisplayName(stored.channel.name),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -770,14 +796,14 @@ class _EpgDrawerState extends State<EpgDrawer> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _DrawerHead(
-              title: '节目单',
+              title: context.t('节目单'),
               onClose: widget.onClose,
               // 官方页节目单头部下方只留 4dp，保持频道名与列表起点同一行。
               bottomInset: 4,
               actions: [
                 if (id != null)
                   PopupMenuButton<int>(
-                    tooltip: '选择日期',
+                    tooltip: context.t('选择日期'),
                     padding: EdgeInsets.zero,
                     initialValue: _dayOffset,
                     onSelected: (offset) {
@@ -827,7 +853,7 @@ class _EpgDrawerState extends State<EpgDrawer> {
                   )
                 else
                   IconButton(
-                    tooltip: '重新抓取节目单',
+                    tooltip: context.t('重新抓取节目单'),
                     onPressed: state.refreshEpg,
                     icon: const Icon(Symbols.refresh_rounded,
                         size: 18, color: _panelTextSecondary),
@@ -839,7 +865,7 @@ class _EpgDrawerState extends State<EpgDrawer> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(stored?.channel.name ?? '没有在播的台',
+                  Text(stored?.channel.name ?? context.t('没有在播的台'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -847,19 +873,20 @@ class _EpgDrawerState extends State<EpgDrawer> {
                           fontSize: 13,
                           fontWeight: FontWeight.w600)),
                   const SizedBox(height: 3),
-                  const Text('来自订阅源的 XMLTV · 与官方画面无关',
-                      style:
-                          TextStyle(color: Color(0x66FFFFFF), fontSize: 10.5)),
+                  Text(context.t('来自订阅源的 XMLTV · 与官方画面无关'),
+                      style: const TextStyle(
+                          color: Color(0x66FFFFFF), fontSize: 10.5)),
                 ],
               ),
             ),
             const Divider(height: 1, color: Color(0x14FFFFFF)),
             Expanded(
               child: id == null
-                  ? const _DrawerEmpty(
-                      text: '这一路没有对齐的节目单\n先在「节目单」页抓取 EPG，或在「源」页核对 tvg-id')
+                  ? _DrawerEmpty(
+                      text: context.t(
+                          '这一路没有对齐的节目单\n先在「节目单」页抓取 EPG，或在「源」页核对 tvg-id'))
                   : programmes.isEmpty
-                      ? const _DrawerEmpty(text: '这一天没有节目')
+                      ? _DrawerEmpty(text: context.t('这一天没有节目'))
                       : ListView.builder(
                           controller: _scroll,
                           padding: const EdgeInsets.fromLTRB(10, 8, 10, 20),
@@ -1025,7 +1052,7 @@ class _DrawerHead extends StatelessWidget {
           ),
           ...actions,
           IconButton(
-            tooltip: '收起$title',
+            tooltip: context.t('收起{title}', {'title': title}),
             onPressed: onClose,
             icon:
                 const Icon(Symbols.close_rounded, size: 18, color: _panelTextSecondary),
@@ -1058,7 +1085,7 @@ class _DrawerSearch extends StatelessWidget {
       cursorColor: Colors.white,
       decoration: InputDecoration(
         isDense: true,
-        hintText: '搜索台名或 tvg-id',
+        hintText: context.t('搜索台名或 tvg-id'),
         hintStyle: const TextStyle(color: _tertiaryText, fontSize: 12.5),
         prefixIcon:
             const Icon(Symbols.search_rounded, size: 15, color: _tertiaryText),

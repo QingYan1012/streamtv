@@ -12,6 +12,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:streamtv_core/streamtv_core.dart';
 
 import '../app_state.dart';
+import '../i18n.dart';
 import 'fluent.dart';
 
 Future<void> showIndexSearch(BuildContext context, AppState state) =>
@@ -102,7 +103,7 @@ class _IndexSearchSheetState extends State<_IndexSearchSheet> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (record == null) {
-      setState(() => _note = widget.state.error ?? '接入失败');
+      setState(() => _note = widget.state.error ?? context.t('接入失败'));
       return;
     }
     final count = widget.state.channelCounts[record.id] ?? 0;
@@ -110,8 +111,14 @@ class _IndexSearchSheetState extends State<_IndexSearchSheet> {
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(count == 0
-          ? '已接入「$label」，但没拉到频道：${widget.state.error ?? '列表是空的'}'
-          : '已接入「$label」：$count 个频道，已能在频道页选台播放'),
+          ? context.t('已接入「{label}」，但没拉到频道：{reason}', {
+              'label': label,
+              'reason': widget.state.error ?? context.t('列表是空的'),
+            })
+          : context.t('已接入「{label}」：{count} 个频道，已能在频道页选台播放', {
+              'label': label,
+              'count': count,
+            })),
     ));
   }
 
@@ -167,21 +174,21 @@ class _IndexSearchSheetState extends State<_IndexSearchSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('按台名搜公开索引', style: theme.textTheme.headlineSmall),
+            Text(context.t('按台名搜公开索引'), style: theme.textTheme.headlineSmall),
             const SizedBox(height: 6),
             Text(
-              '这里内置的只有几个「索引列表在哪」的链接，不含任何频道地址：'
-              '搜台时当场下载当场解析，候选也只有你勾过、点过「接入」才会落库。',
+              context.t(
+                  '这里内置的只有几个「索引列表在哪」的链接，不含任何频道地址：搜台时当场下载当场解析，候选也只有你勾过、点过「接入」才会落库。'),
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 14),
             TextField(
               controller: _index,
               keyboardType: TextInputType.url,
-              decoration: const InputDecoration(
-                labelText: '索引列表地址',
+              decoration: InputDecoration(
+                labelText: context.t('索引列表地址'),
                 hintText: 'https://example.test/countries/cn.m3u',
-                helperText: '填列表地址直接搜；填网页地址就先按下面的按钮读出它给的列表地址',
+                helperText: context.t('填列表地址直接搜；填网页地址就先按下面的按钮读出它给的列表地址'),
               ),
             ),
             const SizedBox(height: 8),
@@ -192,7 +199,7 @@ class _IndexSearchSheetState extends State<_IndexSearchSheet> {
               children: [
                 for (final preset in AppState.indexPresets)
                   ChoiceChip(
-                    label: Text(preset.label),
+                    label: Text(context.t(preset.label)),
                     selected: _index.text.trim() == preset.url,
                     onSelected: (_) => setState(() {
                       _index.text = preset.url;
@@ -205,14 +212,14 @@ class _IndexSearchSheetState extends State<_IndexSearchSheet> {
             Row(
               children: [
                 Expanded(
-                  child: Text('从上面这个地址的网页里读出订阅地址',
+                  child: Text(context.t('从上面这个地址的网页里读出订阅地址'),
                       style: theme.textTheme.bodySmall),
                 ),
                 const SizedBox(width: 8),
                 OutlinedButton.icon(
                   onPressed: _busy ? null : _scan,
                   icon: const Icon(LucideIcons.globe, size: 18),
-                  label: const Text('读网页'),
+                  label: Text(context.t('读网页')),
                 ),
               ],
             ),
@@ -231,7 +238,7 @@ class _IndexSearchSheetState extends State<_IndexSearchSheet> {
                       leading: const Icon(LucideIcons.link, size: 16),
                       title: Text(_links[i].toString(),
                           maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: const Text('点一下填进地址栏'),
+                      subtitle: Text(context.t('点一下填进地址栏')),
                       onTap: () => _useLink(_links[i]),
                     ),
                   ),
@@ -245,9 +252,9 @@ class _IndexSearchSheetState extends State<_IndexSearchSheet> {
                   child: TextField(
                     controller: _query,
                     onSubmitted: _busy ? null : (_) => _search(),
-                    decoration: const InputDecoration(
-                      labelText: '台名',
-                      hintText: '例如 CCTV-1',
+                    decoration: InputDecoration(
+                      labelText: context.t('台名'),
+                      hintText: context.t('例如 CCTV-1'),
                     ),
                   ),
                 ),
@@ -261,7 +268,8 @@ class _IndexSearchSheetState extends State<_IndexSearchSheet> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(LucideIcons.search, size: 18),
-                  label: Text(_busy ? '取列表中…' : '搜索'),
+                  label: Text(
+                      _busy ? context.t('取列表中…') : context.t('搜索')),
                 ),
               ],
             ),
@@ -275,15 +283,19 @@ class _IndexSearchSheetState extends State<_IndexSearchSheet> {
               Row(
                 children: [
                   Expanded(
-                    child: Text('候选 ${_hits.length} 行，已勾 ${_picked.length} 行',
+                    child: Text(
+                        context.t('候选 {total} 行，已勾 {picked} 行', {
+                          'total': _hits.length,
+                          'picked': _picked.length,
+                        }),
                         style: theme.textTheme.labelLarge),
                   ),
                   TextButton(
                       onPressed: () => _selectAll(true),
-                      child: const Text('全选')),
+                      child: Text(context.t('全选'))),
                   TextButton(
                       onPressed: () => _selectAll(false),
-                      child: const Text('清空')),
+                      child: Text(context.t('清空'))),
                 ],
               ),
               ConstrainedBox(
@@ -306,15 +318,17 @@ class _IndexSearchSheetState extends State<_IndexSearchSheet> {
                   child: OutlinedButton(
                       onPressed:
                           _busy ? null : () => Navigator.of(context).pop(),
-                      child: const Text('关闭')),
+                      child: Text(context.t('关闭'))),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: FilledButton.icon(
                     onPressed: _busy || _picked.isEmpty ? null : _import,
                     icon: const Icon(LucideIcons.download, size: 18),
-                    label: Text(
-                        _picked.isEmpty ? '接入所选' : '接入所选（${_picked.length}）'),
+                    label: Text(_picked.isEmpty
+                        ? context.t('接入所选')
+                        : context.t('接入所选（{count}）',
+                            {'count': _picked.length})),
                   ),
                 ),
               ],
@@ -380,7 +394,7 @@ class _IndexSearchSheetState extends State<_IndexSearchSheet> {
                 ),
               ),
             IconButton(
-              tooltip: '只复制这一行地址',
+              tooltip: context.t('只复制这一行地址'),
               onPressed: () => _copy(channel.url.toString()),
               icon: const Icon(LucideIcons.copy, size: 18),
               visualDensity: VisualDensity.compact,
@@ -397,7 +411,7 @@ class _IndexSearchSheetState extends State<_IndexSearchSheet> {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('已复制这一行的地址')));
+        .showSnackBar(SnackBar(content: Text(context.t('已复制这一行的地址'))));
   }
 }
 

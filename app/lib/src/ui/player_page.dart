@@ -20,6 +20,7 @@ import 'package:window_manager/window_manager.dart';
 
 import '../app_state.dart';
 import '../cast/dlna.dart';
+import '../i18n.dart';
 import '../official_live.dart';
 import '../playback/playback_controller.dart';
 import '../system/audio_volume.dart';
@@ -517,7 +518,7 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
     final next = !_pinned;
     await windowManager.setAlwaysOnTop(next);
     setState(() => _pinned = next);
-    _showHud(next ? '窗口已置顶' : '取消置顶');
+    _showHud(next ? context.t('窗口已置顶') : context.t('取消置顶'));
   }
 
   Future<void> _toggleMini() async {
@@ -533,14 +534,14 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
       await windowManager.setMaximumSize(_miniSize);
       await windowManager.setAlwaysOnTop(true);
       setState(() => _mini = true);
-      _showHud('小窗播放：画面已置顶缩小');
+      _showHud(context.t('小窗播放：画面已置顶缩小'));
     } else {
       await windowManager.setMinimumSize(Size.zero);
       await windowManager.setMaximumSize(const Size(100000, 100000));
       await windowManager.setSize(_normalSize ?? const Size(1200, 800));
       await windowManager.setAlwaysOnTop(_pinned);
       setState(() => _mini = false);
-      _showHud('已还原窗口');
+      _showHud(context.t('已还原窗口'));
     }
     _reveal();
   }
@@ -549,17 +550,19 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
   Future<void> _copyStreamUrl() async {
     final url = _playback.playingUrl;
     if (url == null) {
-      _showHud('没有在播放的地址');
+      _showHud(context.t('没有在播放的地址'));
       return;
     }
     await Clipboard.setData(ClipboardData(text: url.toString()));
-    _showHud('流地址已复制');
+    _showHud(context.t('流地址已复制'));
   }
 
   Future<void> _screenshot() async {
     final path = await widget.state.takeScreenshot();
     if (!mounted) return;
-    _showHud(path == null ? (_playback.screenshotError ?? '截图失败') : '截图已存盘');
+    _showHud(path == null
+        ? (_playback.screenshotError ?? context.t('截图失败'))
+        : context.t('截图已存盘'));
   }
 
   /// 字幕按「这一路怎么记」保存：频道用播放地址键，本地文件用绝对路径。
@@ -572,26 +575,27 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
     List<PlatformFile> picked = const [];
     try {
       picked = await FilePicker.pickFiles(
-        dialogTitle: '选择字幕文件',
+        dialogTitle: context.t('选择字幕文件'),
         type: FileType.custom,
         allowedExtensions: const ['srt', 'vtt', 'ass', 'ssa'],
       );
     } on Object catch (error) {
-      _showHud('打开文件选择器失败：$error');
+      _showHud(context.t('打开文件选择器失败：{error}', {'error': error}));
       return;
     }
     final path = picked.isEmpty ? null : picked.first.path;
     if (path == null || path.isEmpty) return;
     final key = _subtitleKey;
     if (key == null) {
-      _showHud('先起播一路节目，再挂字幕');
+      _showHud(context.t('先起播一路节目，再挂字幕'));
       return;
     }
     await widget.state.setChannelSubtitle(key, path);
     await _playback.applyExternalSubtitle(path);
     if (!mounted) return;
     setState(() {});
-    _showHud('已加载字幕：${path.split(Platform.pathSeparator).last}');
+    _showHud(context.t('已加载字幕：{name}',
+        {'name': path.split(Platform.pathSeparator).last}));
   }
 
   Future<void> _forgetSubtitle() async {
@@ -601,7 +605,7 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
     await _playback.applyExternalSubtitle(null);
     if (!mounted) return;
     setState(() {});
-    _showHud('这一台不再自动挂字幕');
+    _showHud(context.t('这一台不再自动挂字幕'));
   }
 
   Future<void> _pickSubtitleSize() async {
@@ -610,12 +614,12 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialog) => AlertDialog(
-          title: const Text('字幕大小'),
+          title: Text(context.t('字幕大小')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('字号 ${size.round()}',
+              Text(context.t('字号 {size}', {'size': size.round()}),
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.headlineSmall),
               Slider(
@@ -631,14 +635,14 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
                   if (mounted) setState(() {});
                 },
               ),
-              Text('画面较小时字幕会按窗口比例一起缩小。',
+              Text(context.t('画面较小时字幕会按窗口比例一起缩小。'),
                   style: Theme.of(context).textTheme.bodySmall),
             ],
           ),
           actions: [
             FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('完成'),
+              child: Text(context.t('完成')),
             ),
           ],
         ),
@@ -732,18 +736,18 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
     if (AudioVolume.supported) {
       final muting = !(AudioVolume.muted.value || AudioVolume.level.value <= 0);
       unawaited(AudioVolume.toggleMute());
-      _showHud(muting ? '已静音' : '已取消静音');
+      _showHud(muting ? context.t('已静音') : context.t('已取消静音'));
       return;
     }
     final current = _player.state.volume;
     if (current > 0) {
       _volumeBeforeMute = current;
       unawaited(_player.setVolume(0));
-      _showHud('已静音');
+      _showHud(context.t('已静音'));
     } else {
       unawaited(
           _player.setVolume(_volumeBeforeMute <= 0 ? 60 : _volumeBeforeMute));
-      _showHud('已取消静音');
+      _showHud(context.t('已取消静音'));
     }
   }
 
@@ -754,12 +758,12 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
     if (next > 0) _volumeBeforeMute = next;
     if (AudioVolume.supported) {
       // 系统可能压低或拒绝这一档：HUD 以原生回读为准，跟实际档位严格一致。
-      unawaited(AudioVolume.set(next)
-          .then((applied) => _showHud('音量 ${applied.round()}%')));
+      unawaited(AudioVolume.set(next).then((applied) =>
+          _showHud(context.t('音量 {value}%', {'value': applied.round()}))));
       return;
     }
     unawaited(_player.setVolume(next));
-    _showHud('音量 ${next.round()}%');
+    _showHud(context.t('音量 {value}%', {'value': next.round()}));
   }
 
   void _nudgeBrightness(double delta) =>
@@ -776,13 +780,13 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
         : _rates.lastWhere((r) => r < current - 0.001,
             orElse: () => _rates.first);
     unawaited(_player.setRate(next));
-    _showHud('倍速 $next×');
+    _showHud(context.t('倍速 {rate}×', {'rate': next}));
   }
 
   void _nudgeRate(double delta) {
     final next = (_player.state.rate + delta).clamp(0.25, 4.0);
     unawaited(_player.setRate(next));
-    _showHud('倍速 ${next.toStringAsFixed(1)}×');
+    _showHud(context.t('倍速 {rate}×', {'rate': next.toStringAsFixed(1)}));
   }
 
   // ---- 进度 ----
@@ -795,12 +799,14 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
 
   void _skip(Duration by) {
     if (!_seekable) {
-      _showHud('直播流不能快进，点「回直播」对齐最新');
+      _showHud(context.t('直播流不能快进，点「回直播」对齐最新'));
       return;
     }
     final to = _player.state.position + by;
     unawaited(_player.seek(to < Duration.zero ? Duration.zero : to));
-    _showHud(by.isNegative ? '后退 ${-by.inSeconds} 秒' : '前进 ${by.inSeconds} 秒');
+    _showHud(by.isNegative
+        ? context.t('后退 {sec} 秒', {'sec': -by.inSeconds})
+        : context.t('前进 {sec} 秒', {'sec': by.inSeconds}));
   }
 
   void _togglePlay() {
@@ -821,7 +827,7 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
     if (_rateBeforeBoost != null) return;
     setState(() => _rateBeforeBoost = _player.state.rate);
     unawaited(_player.setRate(2));
-    _showHud('2× 快放中');
+    _showHud(context.t('2× 快放中'));
   }
 
   void _endBoost() {
@@ -843,7 +849,8 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
     setState(() => _brightness = brightness);
     // 桌面端是空操作（无原生通道）；黑罩在 build 里按 _brightness 画。
     unawaited(ScreenBrightness.set(brightness));
-    _showHud('亮度 ${(brightness * 100).round()}%');
+    _showHud(
+        context.t('亮度 {value}%', {'value': (brightness * 100).round()}));
   }
 
   // ---- 抽屉开合与换台 ----
@@ -942,7 +949,7 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
     _typedTimer?.cancel();
     final next = _typed.length >= 3 ? '$digit' : '$_typed$digit';
     setState(() => _typed = next);
-    _showOsd('频道 $next');
+    _showOsd(context.t('频道 {num}', {'num': next}));
     _typedTimer = Timer(_typedTimeout, _commitTyped);
   }
 
@@ -955,7 +962,10 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
     if (number == null) return;
     final stored = channelAtNumber(widget.state.channels, number);
     if (stored == null) {
-      _showOsd('列表里没有第 $number 台（共 ${widget.state.channels.length} 台）');
+      _showOsd(context.t('列表里没有第 {num} 台（共 {total} 台）', {
+        'num': number,
+        'total': widget.state.channels.length,
+      }));
       return;
     }
     _switchTo(stored);
@@ -971,18 +981,21 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
     if (!catchable) {
       final current = widget.state.current(stored);
       if (current == null || current.start != programme.start) {
-        _showOsd('这一场不支持回看：${programme.title}');
+        _showOsd(context.t('这一场不支持回看：{title}', {'title': programme.title}));
         return;
       }
       unawaited(widget.state.play(stored));
-      _showOsd('已对齐直播 ${programme.title}');
+      _showOsd(context.t('已对齐直播 {title}', {'title': programme.title}));
       if (!_desktop) _showEpg(false);
       _reveal();
       return;
     }
     unawaited(widget.state
         .play(stored, at: CatchupWindow(programme.start, programme.stop)));
-    _showOsd('回看 ${_clockAt(programme.start)} ${programme.title}');
+    _showOsd(context.t('回看 {time} {title}', {
+      'time': _clockAt(programme.start),
+      'title': programme.title,
+    }));
     if (!_desktop) _showEpg(false);
     _reveal();
   }
@@ -1125,15 +1138,16 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
                 ? const Duration(milliseconds: 40)
                 : const Duration(milliseconds: -40));
         unawaited(_player.seek(to < Duration.zero ? Duration.zero : to));
-        _showHud(forward ? '下一帧（已暂停）' : '上一帧（已暂停）');
+        _showHud(
+            forward ? context.t('下一帧（已暂停）') : context.t('上一帧（已暂停）'));
       } else {
-        _showHud('直播流不能逐帧');
+        _showHud(context.t('直播流不能逐帧'));
       }
     } else if (key == LogicalKeyboardKey.backspace) {
       // BS 复位（mpv 用来重置缩放/平移）：这里对应画面比例与倍速回默认。
       if (_fit != BoxFit.contain) setState(() => _fit = BoxFit.contain);
       unawaited(_player.setRate(1));
-      _showHud('画面比例与倍速已复位');
+      _showHud(context.t('画面比例与倍速已复位'));
     } else if (key == LogicalKeyboardKey.pageUp) {
       // 本地文件没有频道列表可翻，PageUp/PageDown 落到换台键上会被 _zap 拖去切台，别理。
       if (!_localVideo) {
@@ -1258,9 +1272,10 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
                         fit: StackFit.expand,
                         children: [
                           if (channel == null)
-                            const Center(
-                                child: Text('没有正在播放的频道',
-                                    style: TextStyle(color: Colors.white70)))
+                            Center(
+                                child: Text(context.t('没有正在播放的频道'),
+                                    style:
+                                        const TextStyle(color: Colors.white70)))
                           else
                             Video(
                               controller: playback.videoController,
@@ -1373,10 +1388,14 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
                                           constraints: const BoxConstraints(
                                               maxWidth: 430),
                                           child: Text(
-                                            '还没有画面数据（已等 '
-                                            '${playback.stalledFor.inSeconds} 秒），'
-                                            '${PlaybackController.stallLimit.inSeconds} 秒'
-                                            '仍无数据会自动重开这一路',
+                                            context.t(
+                                                '还没有画面数据（已等 {elapsed} 秒），{limit} 秒仍无数据会自动重开这一路',
+                                                {
+                                                  'elapsed': playback
+                                                      .stalledFor.inSeconds,
+                                                  'limit': PlaybackController
+                                                      .stallLimit.inSeconds,
+                                                }),
                                             textAlign: TextAlign.center,
                                             style: const TextStyle(
                                                 fontSize: 12.5,
@@ -1465,14 +1484,14 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
                                 children: [
                                   _RoundButton(
                                     icon: Symbols.info_rounded,
-                                    tooltip: '媒体信息（I）',
+                                    tooltip: context.t('媒体信息（I）'),
                                     onPressed: () => _showMediaInfo(
                                         context, playback.mediaInfo),
                                   ),
                                   if (_desktop)
                                     _RoundButton(
                                       icon: Symbols.photo_camera_rounded,
-                                      tooltip: '截图并存盘',
+                                      tooltip: context.t('截图并存盘'),
                                       // 手机端没有存盘目录这一说，截图只在桌面端给。
                                       onPressed: () => unawaited(_screenshot()),
                                     ),
@@ -1489,8 +1508,9 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
                                     _RoundButton(
                                       icon: Symbols.cast_rounded,
                                       tooltip: _castTarget == null
-                                          ? '投屏到电视（DLNA）'
-                                          : '正在投屏到 ${_castTarget!.name}',
+                                          ? context.t('投屏到电视（DLNA）')
+                                          : context.t('正在投屏到 {name}',
+                                              {'name': _castTarget!.name}),
                                       selected: _castTarget != null,
                                       onPressed: () =>
                                           unawaited(_showCast(context)),
@@ -1501,7 +1521,9 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
                                       icon: _fullscreen
                                           ? Symbols.fullscreen_exit_rounded
                                           : Symbols.fullscreen_rounded,
-                                      tooltip: _fullscreen ? '退出全屏' : '全屏',
+                                      tooltip: _fullscreen
+                                          ? context.t('退出全屏')
+                                          : context.t('全屏'),
                                       onPressed: () =>
                                           unawaited(_toggleFullscreen()),
                                     ),
@@ -1511,8 +1533,8 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
                                     _RoundButton(
                                       icon: Symbols.calendar_month_rounded,
                                       tooltip: _epgOpen
-                                          ? '收起节目单（E）'
-                                          : '节目单（E）',
+                                          ? context.t('收起节目单（E）')
+                                          : context.t('节目单（E）'),
                                       selected: _epgOpen,
                                       onPressed: () =>
                                           _showEpg(!_epgOpen),
@@ -1520,8 +1542,8 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
                                     _RoundButton(
                                       icon: Symbols.playlist_play_rounded,
                                       tooltip: _channelsOpen
-                                          ? '收起频道列表（S）'
-                                          : '频道列表（S）',
+                                          ? context.t('收起频道列表（S）')
+                                          : context.t('频道列表（S）'),
                                       selected: _channelsOpen,
                                       onPressed: () =>
                                           _showChannels(!_channelsOpen),
@@ -1706,14 +1728,16 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
   Future<void> _showCast(BuildContext context, {int? autoCastIndex}) async {
     final url = _playback.playingUrl;
     if (url == null || !(url.isScheme('http') || url.isScheme('https'))) {
-      _showHud('这一路不是网络地址，DLNA 设备取不到');
+      _showHud(context.t('这一路不是网络地址，DLNA 设备取不到'));
       return;
     }
     final channel = _playback.channel;
     final wasPlaying = _playback.isPlaying;
     await showCastDialog(
       context,
-      title: channel?.name ?? widget.state.playing?.channel.name ?? '正在播放',
+      title: channel?.name ??
+          widget.state.playing?.channel.name ??
+          context.t('正在播放'),
       url: url,
       headers: _playback.headers,
       activeDevice: _castTarget,
@@ -1726,7 +1750,7 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
           _castWasPlaying = wasPlaying;
           _castUrlKey = url.toString();
         });
-        _showHud('已投屏到 ${device.name}');
+        _showHud(context.t('已投屏到 {name}', {'name': device.name}));
         _reveal();
       },
       onStopped: () async {
@@ -1738,7 +1762,8 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
           _castWasPlaying = false;
         });
         if (resume) unawaited(_player.play());
-        _showHud(resume ? '已停止投屏，本机继续播放' : '已停止投屏');
+        _showHud(
+            resume ? context.t('已停止投屏，本机继续播放') : context.t('已停止投屏'));
       },
     );
   }
@@ -1856,13 +1881,13 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
       backgroundColor: Colors.transparent,
       elevation: 0,
       builder: (sheetContext) => _GlassSheetScaffold(
-        title: '媒体信息',
+        title: sheetContext.t('媒体信息'),
         child: info.isEmpty
-            ? const Padding(
-                padding: EdgeInsets.fromLTRB(16, 4, 16, 16),
+            ? Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                 child: Text(
-                  '还没探到这一路的参数，通常是没有视频帧或流还在缓冲。',
-                  style: TextStyle(color: _sheetSecondary, fontSize: 13.5),
+                  sheetContext.t('还没探到这一路的参数，通常是没有视频帧或流还在缓冲。'),
+                  style: const TextStyle(color: _sheetSecondary, fontSize: 13.5),
                 ),
               )
             : ListView(
@@ -2038,10 +2063,10 @@ class _TopBar extends StatelessWidget {
         ? [
             if (number != null) number,
             if (programme != null) programme.title,
-            if (source != null) '源：$source',
+            if (source != null) context.t('源：{source}', {'source': source}),
           ].join(' · ')
         : [
-            if (source != null) '源：$source',
+            if (source != null) context.t('源：{source}', {'source': source}),
             if (programme != null)
               '${_clockAt(programme.start)} ${programme.title}',
           ].join(' · ');
@@ -2052,20 +2077,20 @@ class _TopBar extends StatelessWidget {
         if (mobileLive)
           _HeaderIcon(
             icon: Symbols.swap_horiz_rounded,
-            tooltip: '换源：这一台的其他同名来源',
+            tooltip: context.t('换源：这一台的其他同名来源'),
             onPressed: onSources,
           )
         else if (narrow)
           _HeaderIcon(
             icon: Symbols.swap_horiz_rounded,
-            tooltip: '换源：这一台的其他同名来源',
+            tooltip: context.t('换源：这一台的其他同名来源'),
             onPressed: onSources,
           )
         else
           TextButton.icon(
             onPressed: onSources,
             icon: const Icon(Symbols.swap_horiz_rounded, size: 15),
-            label: const Text('换源'),
+            label: Text(context.t('换源')),
             style: TextButton.styleFrom(
               foregroundColor: Colors.white,
               backgroundColor: const Color(0x33FFFFFF),
@@ -2084,7 +2109,7 @@ class _TopBar extends StatelessWidget {
       if (!mobileLive && official != null)
         _HeaderIcon(
           icon: Symbols.live_tv_rounded,
-          tooltip: '央视频官方直播（不抓流、官方解码）',
+          tooltip: context.t('央视频官方直播（不抓流、官方解码）'),
           onPressed: () =>
               unawaited(openOfficialLive(context, official, state: state)),
           color: const Color(0xCCFFFFFF),
@@ -2092,7 +2117,9 @@ class _TopBar extends StatelessWidget {
       if (playing != null && playing.sourceId != 0)
         _HeaderIcon(
           icon: Symbols.star_rounded,
-          tooltip: playing.isFavorite ? '取消收藏' : '收藏这一台',
+          tooltip: playing.isFavorite
+              ? context.t('取消收藏')
+              : context.t('收藏这一台'),
           onPressed: () => state.toggleFavorite(playing),
           // Lucide 是线条图标，没有实心版本，收藏状态靠颜色区分。
           color: playing.isFavorite
@@ -2102,13 +2129,13 @@ class _TopBar extends StatelessWidget {
       if (mobileLive && !narrow && onFullscreen != null)
         _HeaderIcon(
           icon: fullscreen ? Symbols.fullscreen_exit_rounded : Symbols.fullscreen_rounded,
-          tooltip: fullscreen ? '退出全屏' : '全屏',
+          tooltip: fullscreen ? context.t('退出全屏') : context.t('全屏'),
           onPressed: onFullscreen!,
         ),
       if (mobileLive && onMore != null)
         _HeaderIcon(
           icon: Symbols.more_vert_rounded,
-          tooltip: '更多播放设置',
+          tooltip: context.t('更多播放设置'),
           onPressed: onMore!,
         ),
       if (showPlayerStatusOverlay) const PlayerBatteryPill(),
@@ -2260,8 +2287,8 @@ class _ThroughputPill extends StatelessWidget {
     final tint = starving ? const Color(0xFFFFC94D) : const Color(0xCCFFFFFF);
     return Tooltip(
       message: starving
-          ? '这一路此刻没有任何数据进来（demuxer 实测）：画面卡住是上游不出货'
-          : '这一路此刻的输入速率（demuxer 实测）',
+          ? context.t('这一路此刻没有任何数据进来（demuxer 实测）：画面卡住是上游不出货')
+          : context.t('这一路此刻的输入速率（demuxer 实测）'),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
@@ -2318,11 +2345,16 @@ class _ErrorCard extends StatelessWidget {
               // 次数用完那一路会把计数清零（不然「重试」按钮按下去数字还挂着），
               // 所以放弃这一档另写一句，否则界面只剩一条错误，看不出已经自动试过三次。
               playback.reconnectAttempt > 0
-                  ? '$text（正在第 ${playback.reconnectAttempt} 次重连，'
-                      '共 ${PlaybackController.maxReconnects} 次）'
+                  ? context.t('{msg}（正在第 {attempt} 次重连，共 {max} 次）', {
+                      'msg': text,
+                      'attempt': playback.reconnectAttempt,
+                      'max': PlaybackController.maxReconnects,
+                    })
                   : playback.reconnectExhausted
-                      ? '$text（已自动重连 '
-                          '${PlaybackController.maxReconnects} 次仍打不开）'
+                      ? context.t('{msg}（已自动重连 {max} 次仍打不开）', {
+                          'msg': text,
+                          'max': PlaybackController.maxReconnects,
+                        })
                       : text,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -2333,7 +2365,7 @@ class _ErrorCard extends StatelessWidget {
           // 候选是重连用完之后才去库里找的同名台（其他源、且源得是启用的）。
           if (state.alternates.isNotEmpty)
             PopupMenuButton<StoredChannel>(
-              tooltip: '改用其他源的同名台（记住这条地址）',
+              tooltip: context.t('改用其他源的同名台（记住这条地址）'),
               icon:
                   const Icon(Symbols.swap_horiz_rounded, color: Colors.white),
               position: PopupMenuPosition.under,
@@ -2349,7 +2381,7 @@ class _ErrorCard extends StatelessWidget {
             ),
           if (official != null)
             IconButton(
-              tooltip: '改用央视频官方直播（不抓流）',
+              tooltip: context.t('改用央视频官方直播（不抓流）'),
               onPressed: () =>
                   unawaited(openOfficialLive(context, official, state: state)),
               icon: const Icon(Symbols.live_tv_rounded, color: Colors.white),
@@ -2673,12 +2705,12 @@ class _GlassControlBar extends StatelessWidget {
         _TrackButton(
           player: _player,
           kind: _TrackKind.audio,
-          tooltip: '音轨',
+          tooltip: context.t('音轨'),
         ),
         _TrackButton(
           player: _player,
           kind: _TrackKind.subtitle,
-          tooltip: '字幕',
+          tooltip: context.t('字幕'),
           subtitleFontSize: state.subtitleFontSize,
           subtitleRemembered: page._subtitleForCurrent != null,
           onLoadSubtitle: () => unawaited(page._loadSubtitleFile()),
@@ -2689,7 +2721,7 @@ class _GlassControlBar extends StatelessWidget {
         if (!medium) _FitButton(page: page),
         _GlassButton(
           icon: Symbols.more_horiz_rounded,
-          tooltip: '更多播放设置',
+          tooltip: context.t('更多播放设置'),
           iconSize: 21,
           onPressed: () => _showMore(context),
         ),
@@ -2697,7 +2729,9 @@ class _GlassControlBar extends StatelessWidget {
           _GlassButton(
             icon:
                 page._fullscreen ? Symbols.fullscreen_exit_rounded : Symbols.fullscreen_rounded,
-            tooltip: page._fullscreen ? '退出全屏（F）' : '全屏（F）',
+            tooltip: page._fullscreen
+                ? context.t('退出全屏（F）')
+                : context.t('全屏（F）'),
             iconSize: 21,
             onPressed: () => unawaited(page._toggleFullscreen()),
           ),
@@ -2763,7 +2797,7 @@ class _GlassSkipButton extends StatelessWidget {
     final color =
         onPressed == null ? const Color(0x4DFFFFFF) : const Color(0xF2FFFFFF);
     return IconButton(
-      tooltip: forward ? '前进 10 秒（→）' : '后退 10 秒（←）',
+      tooltip: forward ? context.t('前进 10 秒（→）') : context.t('后退 10 秒（←）'),
       onPressed: onPressed,
       style: IconButton.styleFrom(
         minimumSize: Size(size, size),
@@ -2810,7 +2844,7 @@ class _CenterPlayButton extends StatelessWidget {
       ),
       child: IconButton(
         focusNode: focusNode,
-        tooltip: playing ? '暂停（空格）' : '继续（空格）',
+        tooltip: playing ? context.t('暂停（空格）') : context.t('继续（空格）'),
         onPressed: onPressed,
         iconSize: iconSize,
         padding: EdgeInsets.zero,
@@ -2996,14 +3030,16 @@ class _LiveIsland extends StatelessWidget {
               children: [
                 _LiveIconButton(
                   icon: Symbols.fast_rewind_rounded,
-                  tooltip: '上一台',
+                  tooltip: context.t('上一台'),
                   size: size,
                   onPressed: () => page._zap(-1),
                 ),
                 SizedBox(width: gap),
                 IconButton(
                   focusNode: playFocus,
-                  tooltip: playback.isPlaying ? '暂停' : '播放',
+                  tooltip: playback.isPlaying
+                      ? context.t('暂停')
+                      : context.t('播放'),
                   onPressed: page._togglePlay,
                   icon: Icon(
                     playback.isPlaying ? Symbols.pause_rounded : Symbols.play_arrow_rounded,
@@ -3021,7 +3057,7 @@ class _LiveIsland extends StatelessWidget {
                 SizedBox(width: gap),
                 _LiveIconButton(
                   icon: Symbols.fast_forward_rounded,
-                  tooltip: '下一台',
+                  tooltip: context.t('下一台'),
                   size: size,
                   onPressed: () => page._zap(1),
                 ),
@@ -3039,7 +3075,9 @@ class _LiveIsland extends StatelessWidget {
                           icon: muted
                               ? Symbols.volume_off_rounded
                               : Symbols.volume_up_rounded,
-                          tooltip: muted ? '取消静音' : '静音',
+                          tooltip: muted
+                              ? context.t('取消静音')
+                              : context.t('静音'),
                           selected: muted,
                           size: size,
                           onPressed: page._toggleMute,
@@ -3101,7 +3139,10 @@ class _LiveIsland extends StatelessWidget {
                                     shape: BoxShape.circle),
                               ),
                               const SizedBox(width: 7),
-                              Text(playback.window == null ? '直播' : '回看',
+                              Text(
+                                  playback.window == null
+                                      ? context.t('直播')
+                                      : context.t('回看'),
                                   style: const TextStyle(
                                       color: Color(0xE6FFFFFF),
                                       fontSize: 12,
@@ -3316,7 +3357,9 @@ class _ControlBar extends StatelessWidget {
                     icon: _playback.isPlaying
                         ? Symbols.pause_rounded
                         : Symbols.play_arrow_rounded,
-                    tooltip: _playback.isPlaying ? '暂停' : '继续',
+                    tooltip: _playback.isPlaying
+                        ? context.t('暂停')
+                        : context.t('继续'),
                     onPressed: page._togglePlay,
                     focusNode: playFocus,
                     size: compact ? (tight ? 40 : 44) : 44,
@@ -3324,14 +3367,14 @@ class _ControlBar extends StatelessWidget {
                   ),
                   _BarIcon(
                     icon: Symbols.skip_previous_rounded,
-                    tooltip: '上一台（PageUp）',
+                    tooltip: context.t('上一台（PageUp）'),
                     onPressed: () => page._zap(-1),
                     size: compact ? side : 40,
                     iconSize: 19,
                   ),
                   _BarIcon(
                     icon: Symbols.skip_next_rounded,
-                    tooltip: '下一台（PageDown）',
+                    tooltip: context.t('下一台（PageDown）'),
                     onPressed: () => page._zap(1),
                     size: compact ? side : 40,
                     iconSize: 19,
@@ -3339,7 +3382,7 @@ class _ControlBar extends StatelessWidget {
                   if (page._seekable && !compact) ...[
                     _BarIcon(
                       icon: Symbols.replay_10_rounded,
-                      tooltip: '快退 10 秒',
+                      tooltip: context.t('快退 10 秒'),
                       onPressed: () =>
                           page._skip(const Duration(seconds: -10)),
                       size: 40,
@@ -3347,7 +3390,7 @@ class _ControlBar extends StatelessWidget {
                     ),
                     _BarIcon(
                       icon: Symbols.forward_10_rounded,
-                      tooltip: '快进 10 秒',
+                      tooltip: context.t('快进 10 秒'),
                       onPressed: () =>
                           page._skip(const Duration(seconds: 10)),
                       size: 40,
@@ -3362,7 +3405,9 @@ class _ControlBar extends StatelessWidget {
                           width: 1, height: 20, color: const Color(0x26FFFFFF)),
                     _BarIcon(
                       icon: Symbols.playlist_play_rounded,
-                      tooltip: page._channelsOpen ? '收起频道列表' : '频道列表',
+                      tooltip: page._channelsOpen
+                          ? context.t('收起频道列表')
+                          : context.t('频道列表'),
                       selected: page._channelsOpen,
                       onPressed: () => page._showChannels(!page._channelsOpen),
                       size: side,
@@ -3370,7 +3415,9 @@ class _ControlBar extends StatelessWidget {
                     ),
                     _BarIcon(
                       icon: Symbols.calendar_month_rounded,
-                      tooltip: page._epgOpen ? '收起节目单' : '节目单',
+                      tooltip: page._epgOpen
+                          ? context.t('收起节目单')
+                          : context.t('节目单'),
                       selected: page._epgOpen,
                       onPressed: () => page._showEpg(!page._epgOpen),
                       size: side,
@@ -3387,7 +3434,7 @@ class _ControlBar extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 8),
                       ),
-                      child: const Text('回直播'),
+                      child: Text(context.t('回直播')),
                     ),
                   if (!compact) ...[
                     _VolumeControls(page: page, compact: compact),
@@ -3400,13 +3447,13 @@ class _ControlBar extends StatelessWidget {
                     _TrackButton(
                       player: _player,
                       kind: _TrackKind.audio,
-                      tooltip: '音轨',
+                      tooltip: context.t('音轨'),
                     ),
                   if (!compact)
                     _TrackButton(
                       player: _player,
                       kind: _TrackKind.subtitle,
-                      tooltip: '字幕',
+                      tooltip: context.t('字幕'),
                       subtitleFontSize: state.subtitleFontSize,
                       subtitleRemembered: page._subtitleForCurrent != null,
                       onLoadSubtitle: () => unawaited(page._loadSubtitleFile()),
@@ -3421,7 +3468,7 @@ class _ControlBar extends StatelessWidget {
                       state.catchupOptions(state.playing!).isNotEmpty)
                     _BarIcon(
                       icon: Symbols.history_rounded,
-                      tooltip: '回看',
+                      tooltip: context.t('回看'),
                       onPressed: () => _showCatchup(context),
                       size: 48,
                       iconSize: 20,
@@ -3430,7 +3477,7 @@ class _ControlBar extends StatelessWidget {
                   if (compact)
                     _BarIcon(
                       icon: Symbols.more_horiz_rounded,
-                      tooltip: '更多',
+                      tooltip: context.t('更多'),
                       onPressed: () => _showMore(context),
                       size: side,
                       iconSize: 20,
@@ -3439,7 +3486,7 @@ class _ControlBar extends StatelessWidget {
                   // 否则两颗「更多」并排，最右边的退出键会被挤出圆角框。
                   if (page._desktop && !compact)
                     PopupMenuButton<String>(
-                      tooltip: '截图、地址与窗口',
+                      tooltip: context.t('截图、地址与窗口'),
                       padding: EdgeInsets.zero,
                       icon: const Icon(Symbols.more_vert_rounded,
                           color: Color(0xE6FFFFFF), size: 20),
@@ -3450,15 +3497,22 @@ class _ControlBar extends StatelessWidget {
                         _ => page._toggleMini(),
                       },
                       itemBuilder: (context) => [
-                        const PopupMenuItem(
-                            value: 'shot', child: Text('截图并存盘')),
-                        const PopupMenuItem(value: 'url', child: Text('复制流地址')),
+                        PopupMenuItem(
+                            value: 'shot',
+                            child: Text(context.t('截图并存盘'))),
+                        PopupMenuItem(
+                            value: 'url',
+                            child: Text(context.t('复制流地址'))),
                         PopupMenuItem(
                             value: 'pin',
-                            child: Text(page._pinned ? '取消窗口置顶' : '窗口置顶')),
+                            child: Text(page._pinned
+                                ? context.t('取消窗口置顶')
+                                : context.t('窗口置顶'))),
                         PopupMenuItem(
                             value: 'mini',
-                            child: Text(page._mini ? '还原窗口大小' : '小窗播放')),
+                            child: Text(page._mini
+                                ? context.t('还原窗口大小')
+                                : context.t('小窗播放'))),
                       ],
                     ),
                   if (page._desktop && !compact)
@@ -3944,7 +3998,7 @@ class _RateButton extends StatelessWidget {
 
   /// 1.0 显示成「倍速」，整数倍去掉小数点，其余原样。
   static String _label(double rate, {required bool current}) {
-    if (current && rate == 1.0) return '倍速';
+    if (current && rate == 1.0) return AppStrings.current.t('倍速');
     final text =
         rate == rate.roundToDouble() ? rate.toStringAsFixed(0) : '$rate';
     return '$text×';
@@ -3958,7 +4012,7 @@ class _RateButton extends StatelessWidget {
       builder: (context, snapshot) {
         final rate = snapshot.data ?? 1.0;
         return PopupMenuButton<double>(
-          tooltip: '倍速',
+          tooltip: context.t('倍速'),
           initialValue: rate,
           onSelected: (value) => unawaited(player.setRate(value)),
           itemBuilder: (context) => [
@@ -4062,7 +4116,7 @@ class _TrackButton extends StatelessWidget {
               value: 'no',
               child: Row(
                 children: [
-                  const Expanded(child: Text('关闭')),
+                  Expanded(child: Text(context.t('关闭'))),
                   if (current == 'no') const Icon(Symbols.check_rounded, size: 16),
                 ],
               )),
@@ -4081,12 +4135,12 @@ class _TrackButton extends StatelessWidget {
           ),
         if (kind == _TrackKind.subtitle) ...[
           const PopupMenuDivider(),
-          const PopupMenuItem(
+          PopupMenuItem(
             value: _loadSubtitleAction,
             child: Row(children: [
-              Icon(Symbols.folder_open_rounded, size: 16),
-              SizedBox(width: 10),
-              Text('加载字幕文件…'),
+              const Icon(Symbols.folder_open_rounded, size: 16),
+              const SizedBox(width: 10),
+              Text(context.t('加载字幕文件…')),
             ]),
           ),
           PopupMenuItem(
@@ -4094,16 +4148,16 @@ class _TrackButton extends StatelessWidget {
             child: Row(children: [
               const Icon(Symbols.format_size_rounded, size: 16),
               const SizedBox(width: 10),
-              Text('字幕大小 ${subtitleFontSize.round()}'),
+              Text(context.t('字幕大小 {size}', {'size': subtitleFontSize.round()})),
             ]),
           ),
           if (subtitleRemembered)
-            const PopupMenuItem(
+            PopupMenuItem(
               value: _forgetSubtitleAction,
               child: Row(children: [
-                Icon(Symbols.delete_rounded, size: 16),
-                SizedBox(width: 10),
-                Text('移除这一台的字幕'),
+                const Icon(Symbols.delete_rounded, size: 16),
+                const SizedBox(width: 10),
+                Text(context.t('移除这一台的字幕')),
               ]),
             ),
         ],
@@ -4181,13 +4235,15 @@ String _videoTrackLabel(VideoTrack track) {
       ? '${(track.bitrate! / 1000000).toStringAsFixed(1)} Mbps'
       : null;
   final parts = [size, rate].whereType<String>().toList();
-  return parts.isEmpty ? '轨道 ${track.id}' : parts.join(' · ');
+  return parts.isEmpty
+      ? AppStrings.current.t('轨道 {id}', {'id': track.id})
+      : parts.join(' · ');
 }
 
 String _trackLabel(String? title, String? language, String id) {
   final text =
       (title ?? '').trim().isNotEmpty ? title!.trim() : (language ?? '').trim();
-  return text.isEmpty ? '轨道 $id' : text;
+  return text.isEmpty ? AppStrings.current.t('轨道 {id}', {'id': id}) : text;
 }
 
 /// 窄屏与取证入口共用的轨道弹层：桌面端控制条用的是 PopupMenu，静态截图拍不到。
@@ -4206,7 +4262,7 @@ void _showTrackSheet(BuildContext context, Player player, _TrackKind kind,
         children: [
           if (kind == _TrackKind.subtitle)
             ListTile(
-              title: const Text('关闭'),
+              title: Text(sheetContext.t('关闭')),
               onTap: () {
                 Navigator.of(sheetContext).pop();
                 _selectTrack(player, kind, 'no');
@@ -4222,11 +4278,11 @@ void _showTrackSheet(BuildContext context, Player player, _TrackKind kind,
             ),
           if (kind == _TrackKind.subtitle) ...[
             if (options.isEmpty)
-              const ListTile(title: Text('这一路没有内嵌字幕，可以挂一条外置字幕')),
+              ListTile(title: Text(sheetContext.t('这一路没有内嵌字幕，可以挂一条外置字幕'))),
             ListTile(
               leading: const Icon(Symbols.folder_open_rounded),
-              title: const Text('加载字幕文件…'),
-              subtitle: const Text('支持 .srt / .vtt / .ass / .ssa，这一台下次播放自动挂上'),
+              title: Text(sheetContext.t('加载字幕文件…')),
+              subtitle: Text(sheetContext.t('支持 .srt / .vtt / .ass / .ssa，这一台下次播放自动挂上')),
               onTap: () {
                 Navigator.of(sheetContext).pop();
                 onLoadSubtitle?.call();
@@ -4234,7 +4290,7 @@ void _showTrackSheet(BuildContext context, Player player, _TrackKind kind,
             ),
             ListTile(
               leading: const Icon(Symbols.format_size_rounded),
-              title: const Text('字幕大小'),
+              title: Text(sheetContext.t('字幕大小')),
               onTap: () {
                 Navigator.of(sheetContext).pop();
                 onSubtitleSize?.call();
@@ -4243,14 +4299,14 @@ void _showTrackSheet(BuildContext context, Player player, _TrackKind kind,
             if (subtitleRemembered)
               ListTile(
                 leading: const Icon(Symbols.delete_rounded),
-                title: const Text('移除这一台的字幕'),
+                title: Text(sheetContext.t('移除这一台的字幕')),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
                   onForgetSubtitle?.call();
                 },
               ),
           ] else if (options.isEmpty)
-            const ListTile(title: Text('这一路没有可选轨道')),
+            ListTile(title: Text(sheetContext.t('这一路没有可选轨道'))),
         ],
       ),
     ),
@@ -4289,7 +4345,7 @@ class _FitButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<BoxFit>(
-      tooltip: '画面比例',
+      tooltip: context.t('画面比例'),
       initialValue: page._fit,
       onSelected: page._setFit,
       itemBuilder: (context) => [
@@ -4298,7 +4354,7 @@ class _FitButton extends StatelessWidget {
             value: entry.key,
             child: Row(
               children: [
-                Expanded(child: Text(entry.value)),
+                Expanded(child: Text(context.t(entry.value))),
                 if (page._fit == entry.key)
                   const Icon(Symbols.check_rounded, size: 16),
               ],
@@ -4502,7 +4558,7 @@ class _MoreSheet extends StatelessWidget {  const _MoreSheet({required this.stat
   @override
   Widget build(BuildContext context) {
     return _GlassSheetScaffold(
-      title: '播放设置',
+      title: context.t('播放设置'),
       child: SingleChildScrollView(
         padding: const EdgeInsets.only(bottom: 8),
         child: Column(
@@ -4512,8 +4568,8 @@ class _MoreSheet extends StatelessWidget {  const _MoreSheet({required this.stat
           if (state.playing != null && state.playing!.sourceId != 0)
             ListTile(
               leading: const Icon(Symbols.swap_horiz_rounded),
-              title: const Text('换源'),
-              subtitle: const Text('这一台在启用源里的其他同名路'),
+              title: Text(context.t('换源')),
+              subtitle: Text(context.t('这一台在启用源里的其他同名路')),
               onTap: () {
                 Navigator.of(context).pop();
                 unawaited(page._showSources(page.context));
@@ -4525,8 +4581,8 @@ class _MoreSheet extends StatelessWidget {  const _MoreSheet({required this.stat
               officialLiveFor(state.playing!.channel.name) != null)
             ListTile(
               leading: const Icon(Symbols.live_tv_rounded),
-              title: const Text('央视频官方直播'),
-              subtitle: const Text('官方页面播放，本机不抓流'),
+              title: Text(context.t('央视频官方直播')),
+              subtitle: Text(context.t('官方页面播放，本机不抓流')),
               onTap: () {
                 final live = officialLiveFor(state.playing!.channel.name);
                 Navigator.of(context).pop();
@@ -4539,9 +4595,9 @@ class _MoreSheet extends StatelessWidget {  const _MoreSheet({required this.stat
             ListTile(
               leading: const Icon(Symbols.cast_rounded),
               title: Text(page._castTarget == null
-                  ? '投屏到电视'
-                  : '正在投屏到 ${page._castTarget!.name}'),
-              subtitle: const Text('DLNA 渲染设备 · 投递当前这一路'),
+                  ? context.t('投屏到电视')
+                  : context.t('正在投屏到 {name}', {'name': page._castTarget!.name})),
+              subtitle: Text(context.t('DLNA 渲染设备 · 投递当前这一路')),
               onTap: () {
                 Navigator.of(context).pop();
                 unawaited(page._showCast(page.context));
@@ -4554,8 +4610,8 @@ class _MoreSheet extends StatelessWidget {  const _MoreSheet({required this.stat
             if (state.playback.window != null)
               ListTile(
                 leading: const Icon(Symbols.live_tv_rounded),
-                title: const Text('回到直播'),
-                subtitle: const Text('结束这一段回看，回到这一台的实时画面'),
+                title: Text(context.t('回到直播')),
+                subtitle: Text(context.t('结束这一段回看，回到这一台的实时画面')),
                 onTap: () {
                   Navigator.of(context).pop();
                   unawaited(state.playback.resumeLive());
@@ -4563,8 +4619,8 @@ class _MoreSheet extends StatelessWidget {  const _MoreSheet({required this.stat
               ),
             ListTile(
               leading: const Icon(Symbols.volume_up_rounded),
-              title: const Text('音量与亮度'),
-              subtitle: const Text('两个滑条一起调；手机音量跟系统媒体流同一档'),
+              title: Text(context.t('音量与亮度')),
+              subtitle: Text(context.t('两个滑条一起调；手机音量跟系统媒体流同一档')),
               onTap: () {
                 Navigator.of(context).pop();
                 showModalBottomSheet<void>(
@@ -4577,7 +4633,7 @@ class _MoreSheet extends StatelessWidget {  const _MoreSheet({required this.stat
             if (state.playback.channel != null)
               ListTile(
                 leading: const Icon(Symbols.speed_rounded),
-                title: const Text('倍速'),
+                title: Text(context.t('倍速')),
                 trailing: StreamBuilder<double>(
                   stream: state.playback.player.stream.rate,
                   initialData: state.playback.player.state.rate,
@@ -4595,8 +4651,8 @@ class _MoreSheet extends StatelessWidget {  const _MoreSheet({required this.stat
                 state.catchupOptions(state.playing!).isNotEmpty)
               ListTile(
                 leading: const Icon(Symbols.history_rounded),
-                title: const Text('回看'),
-                subtitle: const Text('按节目单选择这一台可回看的场次'),
+                title: Text(context.t('回看')),
+                subtitle: Text(context.t('按节目单选择这一台可回看的场次')),
                 onTap: () {
                   Navigator.of(context).pop();
                   page._showCatchupSheet(page.context);
@@ -4608,19 +4664,19 @@ class _MoreSheet extends StatelessWidget {  const _MoreSheet({required this.stat
               // 随包的 lucide.ttf 没有 picture_in_picture 字形（cmap 里缺 0xe3ae），
               // 用两个叠放的方框表达「画面缩进小窗」，不会画成空占位。
               leading: const Icon(Symbols.content_copy_rounded),
-              title: const Text('画中画'),
-              subtitle: const Text('切到系统小窗，画面继续播放'),
+              title: Text(context.t('画中画')),
+              subtitle: Text(context.t('切到系统小窗，画面继续播放')),
               onTap: () async {
                 Navigator.of(context).pop();
                 final entered = await Pip.enter();
                 if (!entered) {
-                  page._showHud('系统没有进入画中画（需 Android 8.0 以上）');
+                  page._showHud(context.t('系统没有进入画中画（需 Android 8.0 以上）'));
                 }
               },
             ),
           ListTile(
             leading: const Icon(Symbols.hd_rounded),
-            title: const Text('清晰度'),
+            title: Text(context.t('清晰度')),
             trailing: const Icon(Symbols.chevron_right_rounded),
             onTap: () {
               Navigator.of(context).pop();
@@ -4629,7 +4685,7 @@ class _MoreSheet extends StatelessWidget {  const _MoreSheet({required this.stat
           ),
           ListTile(
             leading: const Icon(Symbols.audiotrack_rounded),
-            title: const Text('音轨'),
+            title: Text(context.t('音轨')),
             trailing: const Icon(Symbols.chevron_right_rounded),
             onTap: () {
               Navigator.of(context).pop();
@@ -4638,7 +4694,7 @@ class _MoreSheet extends StatelessWidget {  const _MoreSheet({required this.stat
           ),
           ListTile(
             leading: const Icon(Symbols.closed_caption_rounded),
-            title: const Text('字幕'),
+            title: Text(context.t('字幕')),
             trailing: const Icon(Symbols.chevron_right_rounded),
             onTap: () {
               Navigator.of(context).pop();
@@ -4647,15 +4703,15 @@ class _MoreSheet extends StatelessWidget {  const _MoreSheet({required this.stat
           ),
           SwitchListTile(
             secondary: const Icon(Symbols.aspect_ratio_rounded),
-            title: const Text('画面填满屏幕'),
-            subtitle: const Text('打开会裁掉超出画面的部分'),
+            title: Text(context.t('画面填满屏幕')),
+            subtitle: Text(context.t('打开会裁掉超出画面的部分')),
             value: page._fit == BoxFit.cover,
             onChanged: (value) =>
                 page._setFit(value ? BoxFit.cover : BoxFit.contain),
           ),
           ListTile(
             leading: const Icon(Symbols.info_rounded),
-            title: const Text('媒体信息'),
+            title: Text(context.t('媒体信息')),
             onTap: () {
               Navigator.of(context).pop();
               page._showMediaInfo(context, state.playback.mediaInfo);
@@ -4663,8 +4719,8 @@ class _MoreSheet extends StatelessWidget {  const _MoreSheet({required this.stat
           ),
           ListTile(
             leading: const Icon(Symbols.photo_camera_rounded),
-            title: const Text('截图并存盘'),
-            subtitle: const Text('存到录像目录下的「截图」'),
+            title: Text(context.t('截图并存盘')),
+            subtitle: Text(context.t('存到录像目录下的「截图」')),
             onTap: () {
               Navigator.of(context).pop();
               unawaited(page._screenshot());
@@ -4672,7 +4728,7 @@ class _MoreSheet extends StatelessWidget {  const _MoreSheet({required this.stat
           ),
           ListTile(
             leading: const Icon(Symbols.content_copy_rounded),
-            title: const Text('复制流地址'),
+            title: Text(context.t('复制流地址')),
             onTap: () {
               Navigator.of(context).pop();
               unawaited(page._copyStreamUrl());
@@ -4683,7 +4739,9 @@ class _MoreSheet extends StatelessWidget {  const _MoreSheet({required this.stat
             ListTile(
               leading:
                   Icon(page._pinned ? Symbols.push_pin_rounded : Symbols.push_pin_rounded),
-              title: Text(page._pinned ? '取消窗口置顶' : '窗口置顶'),
+              title: Text(page._pinned
+                  ? context.t('取消窗口置顶')
+                  : context.t('窗口置顶')),
               onTap: () {
                 Navigator.of(context).pop();
                 page._togglePin();
@@ -4691,7 +4749,9 @@ class _MoreSheet extends StatelessWidget {  const _MoreSheet({required this.stat
             ),
             ListTile(
               leading: const Icon(Symbols.web_asset_rounded),
-              title: Text(page._mini ? '还原窗口大小' : '小窗播放'),
+              title: Text(page._mini
+                  ? context.t('还原窗口大小')
+                  : context.t('小窗播放')),
               onTap: () {
                 Navigator.of(context).pop();
                 page._toggleMini();
@@ -4701,7 +4761,9 @@ class _MoreSheet extends StatelessWidget {  const _MoreSheet({required this.stat
               leading: Icon(page._fullscreen
                   ? Symbols.fullscreen_exit_rounded
                   : Symbols.fullscreen_rounded),
-              title: Text(page._fullscreen ? '退出全屏' : '全屏'),
+              title: Text(page._fullscreen
+                  ? context.t('退出全屏')
+                  : context.t('全屏')),
               onTap: () {
                 Navigator.of(context).pop();
                 unawaited(page._toggleFullscreen());
@@ -4722,7 +4784,7 @@ class _MoreSheet extends StatelessWidget {  const _MoreSheet({required this.stat
       backgroundColor: Colors.transparent,
       elevation: 0,
       builder: (sheetContext) => _GlassSheetScaffold(
-        title: '倍速',
+        title: sheetContext.t('倍速'),
         child: StreamBuilder<double>(
           stream: player.stream.rate,
           initialData: player.state.rate,
@@ -4789,7 +4851,7 @@ class _LevelsSheet extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const SizedBox(width: 44, child: Text('音量')),
+                  SizedBox(width: 44, child: Text(context.t('音量'))),
                   Expanded(
                     child: Slider(
                       min: 0,
@@ -4806,7 +4868,7 @@ class _LevelsSheet extends StatelessWidget {
               ),
               Row(
                 children: [
-                  const SizedBox(width: 44, child: Text('亮度')),
+                  SizedBox(width: 44, child: Text(context.t('亮度'))),
                   Expanded(
                     child: Slider(
                       min: page._brightnessMin,
@@ -4862,14 +4924,14 @@ class _CatchupSheetState extends State<_CatchupSheet> {
     final programmes = byDay[selected] ?? const <Programme>[];
 
     return _GlassSheetScaffold(
-      title: '回看 · ${widget.stored.channel.name}',
+      title: context.t('回看 · {name}', {'name': widget.stored.channel.name}),
       child: programmes.isEmpty
           ? Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
               child: Text(
                 days.isEmpty
-                    ? '这一路没有可回看的节目：要源声明 catchup，且 EPG 里有历史节目单。'
-                    : '这一天的节目单不在回看窗口里。',
+                    ? context.t('这一路没有可回看的节目：要源声明 catchup，且 EPG 里有历史节目单。')
+                    : context.t('这一天的节目单不在回看窗口里。'),
                 style: const TextStyle(color: _sheetSecondary, fontSize: 13.5),
               ),
             )
@@ -4925,9 +4987,10 @@ class _CatchupSheetState extends State<_CatchupSheet> {
   }
 
   static String _dayLabel(DateTime day, DateTime today) {
+    final s = AppStrings.current;
     final difference = today.difference(day).inDays;
-    if (difference == 0) return '今天';
-    if (difference == 1) return '昨天';
+    if (difference == 0) return s.t('今天');
+    if (difference == 1) return s.t('昨天');
     return '${day.month}/${day.day}';
   }
 }

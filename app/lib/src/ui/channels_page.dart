@@ -9,6 +9,7 @@ import 'package:streamtv_core/streamtv_core.dart';
 
 import '../app_state.dart';
 import '../channel_merge.dart';
+import '../i18n.dart';
 import '../official_live.dart';
 import 'channel_thumb.dart';
 import 'fluent.dart';
@@ -123,7 +124,7 @@ class _ChannelsPageState extends State<ChannelsPage> {
     setState(_selected.clear);
     final messenger = ScaffoldMessenger.of(context);
     messenger.showSnackBar(SnackBar(
-        content: Text('已对这 $count 台做完整理'),
+        content: Text(context.t('已对这 {count} 台做完整理', {'count': count})),
         duration: const Duration(seconds: 2)));
   }
 
@@ -249,8 +250,9 @@ class _ChannelsPageState extends State<ChannelsPage> {
     if (choice.asDefault) {
       await widget.state.setPreferredRoute(group, choice.route);
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('已把这一路设为该台的默认来源'), duration: Duration(seconds: 2)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(context.t('已把这一路设为该台的默认来源')),
+          duration: const Duration(seconds: 2)));
       return;
     }
     await _open(choice.route);
@@ -270,7 +272,7 @@ class _ChannelsPageState extends State<ChannelsPage> {
               child: LayoutBuilder(builder: (context, constraints) {
                 final search = SearchBar(
                   controller: _search,
-                  hintText: '搜索频道名或 tvg-id',
+                  hintText: context.t('搜索频道名或 tvg-id'),
                   leading: const Padding(
                       padding: EdgeInsets.only(left: 12),
                       child: Icon(LucideIcons.search)),
@@ -287,7 +289,9 @@ class _ChannelsPageState extends State<ChannelsPage> {
                 );
                 final actions = <Widget>[
                   IconButton(
-                    tooltip: _livePreview ? '关闭实时预览' : '开启实时预览',
+                    tooltip: _livePreview
+                        ? context.t('关闭实时预览')
+                        : context.t('开启实时预览'),
                     isSelected: _livePreview,
                     onPressed: () =>
                         setState(() => _livePreview = !_livePreview),
@@ -296,7 +300,9 @@ class _ChannelsPageState extends State<ChannelsPage> {
                         : LucideIcons.video_off),
                   ),
                   IconButton(
-                    tooltip: state.favoritesOnly ? '显示全部频道' : '只看收藏',
+                    tooltip: state.favoritesOnly
+                        ? context.t('显示全部频道')
+                        : context.t('只看收藏'),
                     isSelected: state.favoritesOnly,
                     onPressed: () =>
                         state.setFavoritesOnly(!state.favoritesOnly),
@@ -312,8 +318,9 @@ class _ChannelsPageState extends State<ChannelsPage> {
                       // 抽检是去真取每一路开头的几 KB：列表里的台常常地址还在但已经推不出东西，
                       // 不播一遍看不出来。一次最多 [AppState.channelProbeCap] 路，随时能停。
                       tooltip: state.isCheckingSources
-                          ? '停止抽检'
-                          : '抽检这些频道（最多 ${AppState.channelProbeCap} 路）',
+                          ? context.t('停止抽检')
+                          : context.t('抽检这些频道（最多 {cap} 路）',
+                              {'cap': AppState.channelProbeCap}),
                       isSelected: state.isCheckingSources,
                       onPressed: () => state.isCheckingSources
                           ? state.cancelSourceCheck()
@@ -324,7 +331,9 @@ class _ChannelsPageState extends State<ChannelsPage> {
                     ),
                   ),
                   IconButton(
-                    tooltip: _manage ? '退出整理' : '整理：多选后批量收藏、隐藏、改分组',
+                    tooltip: _manage
+                        ? context.t('退出整理')
+                        : context.t('整理：多选后批量收藏、隐藏、改分组'),
                     isSelected: _manage,
                     onPressed: _manage
                         ? _exitManage
@@ -370,7 +379,9 @@ class _ChannelsPageState extends State<ChannelsPage> {
             _GroupBar(state: state),
             Expanded(
               child: state.channels.isEmpty
-                  ? _EmptyHint(onOpenSources: widget.onOpenSources)
+                  ? (state.channelsLoaded
+                      ? _EmptyHint(onOpenSources: widget.onOpenSources)
+                      : const Center(child: CircularProgressIndicator()))
                   : context.skin.isYangshipin
                       ? _YsChannelGrid(
                           state: state,
@@ -425,6 +436,7 @@ class _ChannelsPageState extends State<ChannelsPage> {
                                         channel: stored.playable,
                                         headers: state.headersFor(stored),
                                         livePreview: _livePreview,
+                                        logoCandidates: group.logoCandidates,
                                         width: 104,
                                         height: 58,
                                       ),
@@ -433,14 +445,16 @@ class _ChannelsPageState extends State<ChannelsPage> {
                                     // 用 Flexible 而不是 Expanded：名字短时标签紧贴着名字，
                                     // 名字长时照样省略号收尾，不会被推到行尾和收藏键混成一片。
                                     Flexible(
-                                      child: Text(channel.name,
+                                      child: Text(
+                                          cleanChannelDisplayName(channel.name),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis),
                                     ),
-                                    const _Tag('直播', color: Color(0xFFE2554F)),
+                                    _Tag(context.t('直播'),
+                                        color: const Color(0xFFE2554F)),
                                     if (catchup)
-                                      const _Tag('可回看',
-                                          color: Color(0xFF4CAF6D)),
+                                      _Tag(context.t('可回看'),
+                                          color: const Color(0xFF4CAF6D)),
                                     if (dead)
                                       Tooltip(
                                         message: _probeWords(probe),
@@ -451,9 +465,13 @@ class _ChannelsPageState extends State<ChannelsPage> {
                                     // 播的却是另一条地址，不标出来下次根本想不起来改过什么。
                                     if (stored.fixedUrl != null)
                                       Tooltip(
-                                        message: '订阅里的地址\n${stored.urlKey}\n\n'
-                                            '现在按这条播\n$fixed',
-                                        child: _Tag('已改地址',
+                                        message: context.t(
+                                            '订阅里的地址\n{old}\n\n现在按这条播\n{fixed}',
+                                            {
+                                              'old': stored.urlKey,
+                                              'fixed': fixed,
+                                            }),
+                                        child: _Tag(context.t('已改地址'),
                                             color: Theme.of(context)
                                                 .colorScheme
                                                 .primary),
@@ -484,8 +502,8 @@ class _ChannelsPageState extends State<ChannelsPage> {
                                         children: [
                                           IconButton(
                                             tooltip: stored.isFavorite
-                                                ? '取消收藏'
-                                                : '收藏',
+                                                ? context.t('取消收藏')
+                                                : context.t('收藏'),
                                             onPressed: () =>
                                                 state.toggleFavorite(stored),
                                             icon: Icon(LucideIcons.star,
@@ -519,21 +537,29 @@ String _stamp(DateTime value) =>
 
 /// 抽检结论的一句话：五类结果分开写，因为「连上了不给数据」和「连不上」下一步要做的不一样——
 /// 前者是源还在但已经不推流，后者多半是地址本身失效。
-String _probeWords(ProbeResult probe) => switch (probe.outcome) {
-      ProbeOutcome.ok => '抽检通过：拿到 ${probe.bytes} 字节',
-      ProbeOutcome.stalled => '${probe.error ?? '连上了但一直没数据'}（播放器对着这种地址只会一直缓冲）',
-      ProbeOutcome.nullOnly => '${probe.error ?? '只收到 TS 空包'}（播放器对着这种地址只会一直缓冲）',
-      ProbeOutcome.unreachable => probe.error ?? '连不上',
-      ProbeOutcome.empty => probe.error ?? '连接成功但没有数据',
-    };
+String _probeWords(ProbeResult probe) {
+  final s = AppStrings.current;
+  return switch (probe.outcome) {
+    ProbeOutcome.ok => s.t('抽检通过：拿到 {bytes} 字节', {'bytes': probe.bytes}),
+    ProbeOutcome.stalled => s.t('{err}（播放器对着这种地址只会一直缓冲）',
+        {'err': probe.error ?? s.t('连上了但一直没数据')}),
+    ProbeOutcome.nullOnly => s.t('{err}（播放器对着这种地址只会一直缓冲）',
+        {'err': probe.error ?? s.t('只收到 TS 空包')}),
+    ProbeOutcome.unreachable => probe.error ?? s.t('连不上'),
+    ProbeOutcome.empty => probe.error ?? s.t('连接成功但没有数据'),
+  };
+}
 
 /// 红标上的两个字：「不出数据」是连接挂着却一个字节都不给，「不出画面」是字节一直在进来、
 /// 但整段只有 TS 空包。两种都要标红，下一步要做的却不同，所以不能共用一个词。
-String _probeChip(ProbeResult probe) => switch (probe.outcome) {
-      ProbeOutcome.stalled => '不出数据',
-      ProbeOutcome.nullOnly => '不出画面',
-      _ => '抽检不通',
-    };
+String _probeChip(ProbeResult probe) {
+  final s = AppStrings.current;
+  return switch (probe.outcome) {
+    ProbeOutcome.stalled => s.t('不出数据'),
+    ProbeOutcome.nullOnly => s.t('不出画面'),
+    _ => s.t('抽检不通'),
+  };
+}
 
 /// 当前节目的播放进度；节目单时间异常（时长为 0 或还没开始）时返回 null 让进度条走 indeterminate。
 double? _progress(Programme current) {
@@ -666,7 +692,7 @@ class _RouteChip extends StatelessWidget {
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(LucideIcons.git_merge, size: 11, color: color),
                 const SizedBox(width: 3),
-                Text('${group.routeCount} 路',
+                Text(context.t('{count} 路', {'count': group.routeCount}),
                     style: theme.textTheme.labelSmall
                         ?.copyWith(color: color, fontWeight: FontWeight.w600)),
               ]),
@@ -706,8 +732,13 @@ class _RouteDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return AlertDialog(
-      title: Text('${group.primary.channel.name} · ${group.routeCount} 路来源',
-          maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: Text(
+          context.t('{name} · {count} 路来源', {
+            'name': group.primary.channel.name,
+            'count': group.routeCount,
+          }),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis),
       content: SizedBox(
         width: 560,
         child: SingleChildScrollView(
@@ -717,11 +748,10 @@ class _RouteDialog extends StatelessWidget {
             children: [
               Text(
                 group.preferredFromPrefs
-                    ? '标「默认」的是你设为默认的那一路。整行点一下这次就播它；'
-                        '「设为默认」改的是以后每次走哪一路。'
-                    : '标「默认」的是程序排在最前的那一路：有抽检结论时挑通过的，'
-                        '还没检测过就按订阅顺序。整行点一下这次就播它；'
-                        '「设为默认」改的是以后每次走哪一路。',
+                    ? context.t(
+                        '标「默认」的是你设为默认的那一路。整行点一下这次就播它；「设为默认」改的是以后每次走哪一路。')
+                    : context.t(
+                        '标「默认」的是程序排在最前的那一路：有抽检结论时挑通过的，还没检测过就按订阅顺序。整行点一下这次就播它；「设为默认」改的是以后每次走哪一路。'),
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 10),
@@ -743,11 +773,11 @@ class _RouteDialog extends StatelessWidget {
         if (group.preferredFromPrefs)
           TextButton(
             onPressed: () => _clearDefault(context),
-            child: const Text('取消默认，改自动挑路'),
+            child: Text(context.t('取消默认，改自动挑路')),
           ),
         TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('关闭')),
+            child: Text(context.t('关闭'))),
       ],
     );
   }
@@ -773,7 +803,7 @@ class _RouteTile extends StatelessWidget {
     final theme = Theme.of(context);
     final probe = state.channelProbe[route.urlKey];
     final group = route.channel.group == null
-        ? '未分组'
+        ? context.t('未分组')
         : state.groupLabel(route.channel.group);
     final url = route.playable.url.toString();
     return Card(
@@ -803,11 +833,12 @@ class _RouteTile extends StatelessWidget {
                         style: theme.textTheme.bodyMedium
                             ?.copyWith(fontWeight: FontWeight.w600)),
                   ),
-                  if (isDefault) _Tag('默认', color: theme.colorScheme.primary),
+                  if (isDefault)
+                    _Tag(context.t('默认'), color: theme.colorScheme.primary),
                   if (route.fixedUrl != null)
-                    _Tag('已改地址', color: theme.colorScheme.primary),
+                    _Tag(context.t('已改地址'), color: theme.colorScheme.primary),
                   if (probe != null)
-                    _Tag(probe.ok ? '抽检通过' : _probeChip(probe),
+                    _Tag(probe.ok ? context.t('抽检通过') : _probeChip(probe),
                         color: probe.ok
                             ? const Color(0xFF4CAF6D)
                             : const Color(0xFFE2554F)),
@@ -829,10 +860,12 @@ class _RouteTile extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    TextButton(onPressed: onPlay, child: const Text('播这一路')),
+                    TextButton(
+                        onPressed: onPlay, child: Text(context.t('播这一路'))),
                     if (!isDefault)
                       TextButton(
-                          onPressed: onSetDefault, child: const Text('设为默认')),
+                          onPressed: onSetDefault,
+                          child: Text(context.t('设为默认'))),
                   ],
                 ),
               ),
@@ -874,16 +907,18 @@ class _MoreMenu extends StatelessWidget {
         // 复制的是真正会去播的那一路：改过地址还复制原地址，粘出去的就是那条坏的。
         await Clipboard.setData(
             ClipboardData(text: stored.playable.url.toString()));
-        messenger.showSnackBar(const SnackBar(
-            content: Text('流地址已复制到剪贴板'), duration: Duration(seconds: 2)));
+        messenger.showSnackBar(SnackBar(
+            content: Text(context.t('流地址已复制到剪贴板')),
+            duration: const Duration(seconds: 2)));
       case 'fix':
         await _pickFromOtherSources(context);
       case 'edit':
         await _editAddress(context);
       case 'reset':
         await state.setChannelUrlFix(stored, null);
-        messenger.showSnackBar(const SnackBar(
-            content: Text('已恢复成订阅里给的原地址'), duration: Duration(seconds: 2)));
+        messenger.showSnackBar(SnackBar(
+            content: Text(context.t('已恢复成订阅里给的原地址')),
+            duration: const Duration(seconds: 2)));
       case 'guide':
         onOpenGuide();
       case 'play':
@@ -901,16 +936,17 @@ class _MoreMenu extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final candidates = await state.nameMatches(stored);
     if (candidates.isEmpty) {
-      messenger.showSnackBar(const SnackBar(
-          content: Text('其他启用的源里没有和这台同名的地址，可以改用「手动改播放地址」'),
-          duration: Duration(seconds: 3)));
+      messenger.showSnackBar(SnackBar(
+          content: Text(context.t('其他启用的源里没有和这台同名的地址，可以改用「手动改播放地址」')),
+          duration: const Duration(seconds: 3)));
       return;
     }
     if (!context.mounted) return;
     final picked = await showDialog<StoredChannel>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text('改用其他源里「${stored.channel.name}」的地址'),
+        title: Text(dialogContext.t('改用其他源里「{name}」的地址',
+            {'name': stored.channel.name})),
         content: SizedBox(
           width: 520,
           child: SingleChildScrollView(
@@ -918,16 +954,23 @@ class _MoreMenu extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                    '现在这条：${stored.playable.url}\n\n'
-                    '下面 ${candidates.length} 条是其他源里的同名台，选一条以后就固定按它播。',
+                    dialogContext.t(
+                        '现在这条：{url}\n\n下面 {count} 条是其他源里的同名台，选一条以后就固定按它播。',
+                        {
+                          'url': stored.playable.url,
+                          'count': candidates.length,
+                        }),
                     style: Theme.of(dialogContext).textTheme.bodySmall),
                 const SizedBox(height: 8),
                 for (final item in candidates)
                   ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    title: Text(state.sourceNames[item.sourceId] ?? '另一个源',
-                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                    title: Text(
+                        state.sourceNames[item.sourceId] ??
+                            dialogContext.t('另一个源'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
                     subtitle: Text(item.playable.url.toString(),
                         maxLines: 2, overflow: TextOverflow.ellipsis),
                     onTap: () => Navigator.of(dialogContext).pop(item),
@@ -939,15 +982,16 @@ class _MoreMenu extends StatelessWidget {
         actions: [
           TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('取消')),
+              child: Text(dialogContext.t('取消'))),
         ],
       ),
     );
     if (picked == null) return;
     await state.setChannelUrlFix(stored, picked.playable.url);
     messenger.showSnackBar(SnackBar(
-        content:
-            Text('这台已改播「${state.sourceNames[picked.sourceId] ?? '另一个源'}」的地址'),
+        content: Text(context.t('这台已改播「{name}」的地址', {
+          'name': state.sourceNames[picked.sourceId] ?? context.t('另一个源'),
+        })),
         duration: const Duration(seconds: 3)));
   }
 
@@ -961,7 +1005,8 @@ class _MoreMenu extends StatelessWidget {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text('改「${stored.channel.name}」的播放地址'),
+          title: Text(dialogContext.t('改「{name}」的播放地址',
+              {'name': stored.channel.name})),
           content: SizedBox(
             width: 520,
             child: Column(
@@ -972,8 +1017,9 @@ class _MoreMenu extends StatelessWidget {
                   controller: controller,
                   keyboardType: TextInputType.url,
                   decoration: InputDecoration(
-                    labelText: '播放地址',
-                    helperText: '订阅里的原地址：${stored.urlKey}',
+                    labelText: dialogContext.t('播放地址'),
+                    helperText: dialogContext.t('订阅里的原地址：{url}',
+                        {'url': stored.urlKey}),
                     errorText: problem.isEmpty ? null : problem,
                   ),
                 ),
@@ -983,24 +1029,24 @@ class _MoreMenu extends StatelessWidget {
           actions: [
             TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('取消')),
+                child: Text(dialogContext.t('取消'))),
             FilledButton(
                 onPressed: () {
                   final text = controller.text.trim();
                   final parsed = Uri.tryParse(text);
                   if (text.isEmpty) {
-                    setDialogState(
-                        () => problem = '地址不能为空；要恢复原地址请用菜单里的「恢复订阅里的原地址」');
+                    setDialogState(() => problem =
+                        dialogContext.t('地址不能为空；要恢复原地址请用菜单里的「恢复订阅里的原地址」'));
                     return;
                   }
                   if (parsed == null || parsed.scheme.isEmpty) {
-                    setDialogState(
-                        () => problem = '地址要带协议，比如 http:// 或 https://');
+                    setDialogState(() => problem =
+                        dialogContext.t('地址要带协议，比如 http:// 或 https://'));
                     return;
                   }
                   Navigator.of(dialogContext).pop(parsed);
                 },
-                child: const Text('保存')),
+                child: Text(dialogContext.t('保存'))),
           ],
         ),
       ),
@@ -1008,16 +1054,16 @@ class _MoreMenu extends StatelessWidget {
     controller.dispose();
     if (result == null) return;
     await state.setChannelUrlFix(stored, result);
-    messenger.showSnackBar(const SnackBar(
-        content: Text('已改地址：这一台以后按新地址播，抽检也探新地址'),
-        duration: Duration(seconds: 3)));
+    messenger.showSnackBar(SnackBar(
+        content: Text(context.t('已改地址：这一台以后按新地址播，抽检也探新地址')),
+        duration: const Duration(seconds: 3)));
   }
 
   @override
   Widget build(BuildContext context) {
     final hasEpg = state.epgChannelId(stored) != null;
     final button = PopupMenuButton<String>(
-      tooltip: '更多',
+      tooltip: context.t('更多'),
       icon: const Icon(LucideIcons.ellipsis),
       iconSize: compact ? 16 : 24,
       padding: compact ? EdgeInsets.zero : const EdgeInsets.all(8),
@@ -1025,29 +1071,36 @@ class _MoreMenu extends StatelessWidget {
       position: PopupMenuPosition.under,
       onSelected: (action) => _run(context, action),
       itemBuilder: (context) => [
-        const PopupMenuItem(
-            value: 'play', child: _MenuRow(LucideIcons.play, '播放')),
+        PopupMenuItem(
+            value: 'play',
+            child: _MenuRow(LucideIcons.play, context.t('播放'))),
         if (officialLiveFor(stored.channel.name) != null)
-          const PopupMenuItem(
-              value: 'official', child: _MenuRow(LucideIcons.tv, '央视频官方直播')),
+          PopupMenuItem(
+              value: 'official',
+              child: _MenuRow(LucideIcons.tv, context.t('央视频官方直播'))),
         PopupMenuItem(
             value: 'guide',
             enabled: hasEpg,
-            child: _MenuRow(
-                LucideIcons.calendar_days, hasEpg ? '节目单' : '节目单（这台没匹配）')),
-        const PopupMenuItem(
+            child: _MenuRow(LucideIcons.calendar_days,
+                hasEpg ? context.t('节目单') : context.t('节目单（这台没匹配）'))),
+        PopupMenuItem(
             value: 'copy',
-            child: _MenuRow(LucideIcons.clipboard_copy, '复制流地址')),
+            child: _MenuRow(LucideIcons.clipboard_copy, context.t('复制流地址'))),
         // 地址坏了的两条出路：别的源有同名台就挑一条，没有就自己填。
-        const PopupMenuItem(
-            value: 'fix', child: _MenuRow(LucideIcons.link, '改用其他源的地址')),
+        PopupMenuItem(
+            value: 'fix',
+            child: _MenuRow(LucideIcons.link, context.t('改用其他源的地址'))),
         PopupMenuItem(
             value: 'edit',
-            child: _MenuRow(LucideIcons.pencil,
-                stored.fixedUrl == null ? '手动改播放地址' : '再改一次播放地址')),
+            child: _MenuRow(
+                LucideIcons.pencil,
+                stored.fixedUrl == null
+                    ? context.t('手动改播放地址')
+                    : context.t('再改一次播放地址'))),
         if (stored.fixedUrl != null)
-          const PopupMenuItem(
-              value: 'reset', child: _MenuRow(LucideIcons.eraser, '恢复订阅里的原地址')),
+          PopupMenuItem(
+              value: 'reset',
+              child: _MenuRow(LucideIcons.eraser, context.t('恢复订阅里的原地址'))),
       ],
     );
     if (!compact) return button;
@@ -1114,27 +1167,28 @@ class _ManageBarState extends State<_ManageBar> {
           spacing: 4,
           runSpacing: 2,
           children: [
-            Text('已选 $count 台', style: Theme.of(context).textTheme.labelLarge),
+            Text(context.t('已选 {count} 台', {'count': count}),
+                style: Theme.of(context).textTheme.labelLarge),
             TextButton.icon(
               onPressed:
                   _busy ? null : () => widget.page.selectAllOrClear(state),
               icon: const Icon(LucideIcons.check_check, size: 16),
               label: Text(
                   widget.page._selected.isEmpty && state.channels.isNotEmpty
-                      ? '全选本页'
-                      : '清空'),
+                      ? context.t('全选本页')
+                      : context.t('清空')),
             ),
             TextButton.icon(
               onPressed:
                   none ? null : () => _run((t) => state.setFavorites(t, true)),
               icon: const Icon(LucideIcons.star, size: 16),
-              label: const Text('收藏'),
+              label: Text(context.t('收藏')),
             ),
             TextButton.icon(
               onPressed:
                   none ? null : () => _run((t) => state.setFavorites(t, false)),
               icon: const Icon(LucideIcons.star_off, size: 16),
-              label: const Text('取消收藏'),
+              label: Text(context.t('取消收藏')),
             ),
             TextButton.icon(
               // 隐藏的台从列表、节目单和全局搜索里一起消失，但订阅刷新不会把它们带回来——
@@ -1142,7 +1196,7 @@ class _ManageBarState extends State<_ManageBar> {
               onPressed:
                   none ? null : () => _run((t) => state.hideChannels(t, true)),
               icon: const Icon(LucideIcons.eye_off, size: 16),
-              label: const Text('隐藏'),
+              label: Text(context.t('隐藏')),
             ),
             TextButton.icon(
               onPressed: none
@@ -1154,21 +1208,21 @@ class _ManageBarState extends State<_ManageBar> {
                       }
                     },
               icon: const Icon(LucideIcons.folder_x, size: 16),
-              label: const Text('移到分组'),
+              label: Text(context.t('移到分组')),
             ),
             TextButton.icon(
               onPressed: none
                   ? null
                   : () => _run((t) => state.moveChannelsToGroup(t, null)),
               icon: const Icon(LucideIcons.folder_sync, size: 16),
-              label: const Text('移出分组'),
+              label: Text(context.t('移出分组')),
             ),
             const SizedBox(width: 4),
             TextButton.icon(
               onPressed:
                   _busy ? null : () => widget.page.openGroupManager(context),
               icon: const Icon(LucideIcons.folder_cog, size: 16),
-              label: const Text('分组改名与排序'),
+              label: Text(context.t('分组改名与排序')),
             ),
           ],
         ),
@@ -1284,8 +1338,9 @@ class _YsChannelCard extends StatelessWidget {
     final catchup =
         channel.catchup != null && state.epgChannelId(stored) != null;
     final source = _sourceOf(state, stored);
-    final groupLabel =
-        channel.group == null ? '未分组' : state.groupLabel(channel.group);
+    final groupLabel = channel.group == null
+        ? context.t('未分组')
+        : state.groupLabel(channel.group);
     final quality = qualityLabelOf(channel.name);
     final meta = [
       source,
@@ -1295,7 +1350,8 @@ class _YsChannelCard extends StatelessWidget {
     final detail = [
       meta,
       if (info != null && !info.isEmpty) info.summary,
-      if (stored.fixedUrl != null) '已改播 ${stored.playable.url}',
+      if (stored.fixedUrl != null)
+        context.t('已改播 {url}', {'url': stored.playable.url}),
     ].join('\n');
 
     return Tooltip(
@@ -1340,7 +1396,7 @@ class _YsChannelCard extends StatelessWidget {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(channel.name,
+                          child: Text(cleanChannelDisplayName(channel.name),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodyMedium?.copyWith(
@@ -1420,7 +1476,7 @@ class _YsChannelCard extends StatelessWidget {
                         Row(
                           children: [
                             Expanded(
-                              child: Text(channel.name,
+                              child: Text(cleanChannelDisplayName(channel.name),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.bodyLarge?.copyWith(
@@ -1475,7 +1531,8 @@ class _YsChannelCard extends StatelessWidget {
                           Text(
                             info != null && !info.isEmpty
                                 ? info.summary
-                                : '${group.routeCount} 路来源 · 直播中',
+                                : context.t('{count} 路来源 · 直播中',
+                                    {'count': group.routeCount}),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.labelSmall
@@ -1487,19 +1544,23 @@ class _YsChannelCard extends StatelessWidget {
                           child: Row(
                             children: [
                               if (catchup)
-                                const _CardTag('可回看', color: Color(0xFF2E9E5B)),
+                                _CardTag(context.t('可回看'),
+                                    color: const Color(0xFF2E9E5B)),
                               if (stored.fixedUrl != null)
-                                _CardTag('已改地址', color: scheme.primary),
+                                _CardTag(context.t('已改地址'),
+                                    color: scheme.primary),
                               if (dead)
                                 Tooltip(
                                   message: _probeWords(probe),
-                                  child: const _CardTag('抽检不通',
-                                      color: Color(0xFFE2554F)),
+                                  child: _CardTag(context.t('抽检不通'),
+                                      color: const Color(0xFFE2554F)),
                                 ),
                               const Spacer(),
                               if (!manage) ...[
                                 IconButton(
-                                  tooltip: stored.isFavorite ? '取消收藏' : '收藏',
+                                  tooltip: stored.isFavorite
+                                      ? context.t('取消收藏')
+                                      : context.t('收藏'),
                                   onPressed: () => state.toggleFavorite(stored),
                                   iconSize: 16,
                                   padding: EdgeInsets.zero,
@@ -1575,6 +1636,7 @@ class _YsThumb extends StatelessWidget {
               channel: stored.playable,
               headers: state.headersFor(stored),
               livePreview: livePreview,
+              logoCandidates: group.logoCandidates,
               width: width,
               height: width * 9 / 16,
             ),
@@ -1608,8 +1670,8 @@ class _YsThumb extends StatelessWidget {
                 bottom: 6,
                 child: Tooltip(
                   message: probe == null ? '' : _probeWords(probe!),
-                  child:
-                      const _ThumbBadge('抽检不通', background: Color(0xE6E62129)),
+                  child: _ThumbBadge(context.t('抽检不通'),
+                      background: const Color(0xE6E62129)),
                 ),
               ),
           ],
@@ -1624,7 +1686,8 @@ class _LiveBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      const _ThumbBadge('直播', background: Color(0xFFE62129), dot: true);
+      _ThumbBadge(context.t('直播'),
+          background: const Color(0xFFE62129), dot: true);
 }
 
 class _ThumbBadge extends StatelessWidget {
@@ -1717,14 +1780,17 @@ class _StatsBar extends StatelessWidget {
         children: [
           _StatLink(
             icon: LucideIcons.image_off,
-            label: '缺台标 ${stats.missingLogo} 个 · 共 ${stats.total} 台',
+            label: context.t('缺台标 {missing} 个 · 共 {total} 台', {
+              'missing': stats.missingLogo,
+              'total': stats.total,
+            }),
             active: state.noLogoOnly,
             onPressed: () => state.setNoLogoOnly(!state.noLogoOnly),
           ),
           Text('·', style: theme.textTheme.bodySmall),
           _StatLink(
             icon: LucideIcons.eye_off,
-            label: '已隐藏 ${stats.hidden} 个',
+            label: context.t('已隐藏 {hidden} 个', {'hidden': stats.hidden}),
             active: state.hiddenOnly,
             onPressed: () => state.setHiddenOnly(!state.hiddenOnly),
           ),
@@ -1734,7 +1800,7 @@ class _StatsBar extends StatelessWidget {
                 state.setNoLogoOnly(false);
                 state.setHiddenOnly(false);
               },
-              child: const Text('取消筛选'),
+              child: Text(context.t('取消筛选')),
             ),
         ],
       ),
@@ -1788,7 +1854,7 @@ Future<String?> _pickGroup(BuildContext context, AppState state) async {
   final picked = await showDialog<String>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: const Text('移到分组'),
+      title: Text(dialogContext.t('移到分组')),
       content: SizedBox(
         width: 420,
         child: SingleChildScrollView(
@@ -1796,13 +1862,13 @@ Future<String?> _pickGroup(BuildContext context, AppState state) async {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('点一个已有分组，或在下面填一个新名字。',
+              Text(dialogContext.t('点一个已有分组，或在下面填一个新名字。'),
                   style: Theme.of(dialogContext).textTheme.bodySmall),
               const SizedBox(height: 8),
               ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                title: const Text('未分组'),
+                title: Text(dialogContext.t('未分组')),
                 onTap: () =>
                     Navigator.of(dialogContext).pop(AppState.ungroupedGroup),
               ),
@@ -1819,7 +1885,8 @@ Future<String?> _pickGroup(BuildContext context, AppState state) async {
               TextField(
                 controller: controller,
                 autofocus: true,
-                decoration: const InputDecoration(labelText: '新建分组名'),
+                decoration:
+                    InputDecoration(labelText: dialogContext.t('新建分组名')),
                 onSubmitted: (value) =>
                     Navigator.of(dialogContext).pop(value.trim()),
               ),
@@ -1830,11 +1897,11 @@ Future<String?> _pickGroup(BuildContext context, AppState state) async {
       actions: [
         TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('取消')),
+            child: Text(dialogContext.t('取消'))),
         FilledButton(
             onPressed: () =>
                 Navigator.of(dialogContext).pop(controller.text.trim()),
-            child: const Text('移过去')),
+            child: Text(dialogContext.t('移过去'))),
       ],
     ),
   );
@@ -1882,7 +1949,7 @@ class _GroupManagerState extends State<_GroupManager> {
     final value = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('分组显示名'),
+        title: Text(dialogContext.t('分组显示名')),
         content: SizedBox(
           width: 420,
           child: Column(
@@ -1890,14 +1957,16 @@ class _GroupManagerState extends State<_GroupManager> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                  '订阅里这一组叫「$group」。改的只是这里的显示名，'
-                  '刷新订阅不会把改好的名字冲掉。',
+                  dialogContext.t(
+                      '订阅里这一组叫「{group}」。改的只是这里的显示名，刷新订阅不会把改好的名字冲掉。',
+                      {'group': group}),
                   style: Theme.of(dialogContext).textTheme.bodySmall),
               const SizedBox(height: 8),
               TextField(
                 controller: controller,
                 autofocus: true,
-                decoration: const InputDecoration(labelText: '显示为'),
+                decoration:
+                    InputDecoration(labelText: dialogContext.t('显示为')),
                 onSubmitted: (text) => Navigator.of(dialogContext).pop(text),
               ),
             ],
@@ -1906,14 +1975,14 @@ class _GroupManagerState extends State<_GroupManager> {
         actions: [
           TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('取消')),
+              child: Text(dialogContext.t('取消'))),
           OutlinedButton(
               onPressed: () => Navigator.of(dialogContext)
                   .pop(widget.state.groupLabel(group) == group ? '' : group),
-              child: const Text('恢复原名')),
+              child: Text(dialogContext.t('恢复原名'))),
           FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(controller.text),
-              child: const Text('确定')),
+              child: Text(dialogContext.t('确定'))),
         ],
       ),
     );
@@ -1927,12 +1996,12 @@ class _GroupManagerState extends State<_GroupManager> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('分组改名与排序'),
+      title: Text(context.t('分组改名与排序')),
       content: SizedBox(
         width: 460,
         height: 420,
         child: _names.isEmpty
-            ? const Center(child: Text('这些订阅里还没有分组。'))
+            ? Center(child: Text(context.t('这些订阅里还没有分组。')))
             : ReorderableListView.builder(
                 itemCount: _names.length,
                 itemBuilder: (context, index) {
@@ -1945,10 +2014,10 @@ class _GroupManagerState extends State<_GroupManager> {
                         maxLines: 1, overflow: TextOverflow.ellipsis),
                     subtitle: label == group
                         ? null
-                        : Text('原名 $group',
+                        : Text(context.t('原名 {group}', {'group': group}),
                             maxLines: 1, overflow: TextOverflow.ellipsis),
                     trailing: IconButton(
-                      tooltip: '改名',
+                      tooltip: context.t('改名'),
                       icon: const Icon(LucideIcons.pencil, size: 18),
                       onPressed: () => _rename(group),
                     ),
@@ -1965,13 +2034,13 @@ class _GroupManagerState extends State<_GroupManager> {
       actions: [
         TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('取消')),
+            child: Text(context.t('取消'))),
         FilledButton(
             onPressed: () async {
               await widget.state.reorderGroups(_names);
               if (context.mounted) Navigator.of(context).pop(true);
             },
-            child: const Text('保存顺序')),
+            child: Text(context.t('保存顺序'))),
       ],
     );
   }
@@ -1989,16 +2058,16 @@ class _GroupBar extends StatelessWidget {
     final merged = state.mergeSameName;
     final ysp = context.skin.isYangshipin;
     final hint = merged
-        ? '全部组一起看：一个台名一行，点「几路」选播哪一路。'
+        ? context.t('全部组一起看：一个台名一行，点「几路」选播哪一路。')
         : bySource
-            ? '同一个台名出现在多个源里时，按源看得最准。'
-            : '按 tvg-group 归类；组内同名台并成一行，点「几路」选播哪一路。';
+            ? context.t('同一个台名出现在多个源里时，按源看得最准。')
+            : context.t('按 tvg-group 归类；组内同名台并成一行，点「几路」选播哪一路。');
     // 窄屏上三个维度标签已经占满一行，提示换短句，别只落下「一路。」三个字。
     final shortHint = merged
-        ? '一个台名一行，点「几路」选播哪一路。'
+        ? context.t('一个台名一行，点「几路」选播哪一路。')
         : bySource
-            ? '同名台出现在多个源里时，按源看得最准。'
-            : '按 tvg-group 归类，组内同名台并成一行。';
+            ? context.t('同名台出现在多个源里时，按源看得最准。')
+            : context.t('按 tvg-group 归类，组内同名台并成一行。');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2013,19 +2082,19 @@ class _GroupBar extends StatelessWidget {
                     )
                   : SegmentedButton<String>(
                       showSelectedIcon: false,
-                      segments: const [
+                      segments: [
                         ButtonSegment(
                             value: 'group',
-                            label: Text('按分组'),
-                            icon: Icon(LucideIcons.folder)),
+                            label: Text(context.t('按分组')),
+                            icon: const Icon(LucideIcons.folder)),
                         ButtonSegment(
                             value: 'source',
-                            label: Text('按订阅源'),
-                            icon: Icon(LucideIcons.database)),
+                            label: Text(context.t('按订阅源')),
+                            icon: const Icon(LucideIcons.database)),
                         ButtonSegment(
                             value: 'merged',
-                            label: Text('同名合并'),
-                            icon: Icon(LucideIcons.git_merge)),
+                            label: Text(context.t('同名合并')),
+                            icon: const Icon(LucideIcons.git_merge)),
                       ],
                       selected: {state.channelGroupMode},
                       onSelectionChanged: (selection) =>
@@ -2071,7 +2140,8 @@ class _GroupBar extends StatelessWidget {
                 padding: const EdgeInsets.only(right: 8),
                 child: ChoiceChip(
                   showCheckmark: false,
-                  label: Text(bySource ? '全部源' : '全部分组'),
+                  label: Text(
+                      bySource ? context.t('全部源') : context.t('全部分组')),
                   selected: bySource
                       ? state.sourceFilter == null
                       : state.group == null,
@@ -2151,7 +2221,7 @@ class _ModeTabs extends StatelessWidget {
                               ? scheme.primary
                               : scheme.onSurfaceVariant),
                       const SizedBox(width: 5),
-                      Text(label,
+                      Text(context.t(label),
                           style: theme.textTheme.bodyMedium?.copyWith(
                               color: value == selected
                                   ? scheme.primary
@@ -2210,12 +2280,12 @@ class _EmptyHint extends StatelessWidget {
         children: [
           const Icon(LucideIcons.list_checks, size: 40),
           const SizedBox(height: 12),
-          const Text('当前筛选下没有频道'),
+          Text(context.t('当前筛选下没有频道')),
           const SizedBox(height: 12),
           FilledButton.tonalIcon(
             onPressed: onOpenSources,
             icon: const Icon(LucideIcons.database),
-            label: const Text('去「源」页添加并刷新'),
+            label: Text(context.t('去「源」页添加并刷新')),
           ),
         ],
       ),

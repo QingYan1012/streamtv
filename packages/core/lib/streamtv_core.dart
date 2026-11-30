@@ -8,6 +8,7 @@ export 'src/channel_index.dart'
     show
         NameMatch,
         channelMergeKey,
+        cleanChannelDisplayName,
         matchChannels,
         nameMatch,
         normalizeChannelName,

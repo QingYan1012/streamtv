@@ -1,13 +1,15 @@
 name: streamtv
 description: 跨平台 M3U / IPTV 播放器（Android、Windows、Linux）
 publish_to: none
-version: 0.1.33+34
+version: 0.1.34+35
 
 environment:
   sdk: ^3.5.0
 
 dependencies:
   flutter:
+    sdk: flutter
+  flutter_localizations:
     sdk: flutter
   streamtv_core:
     path: ../packages/core
