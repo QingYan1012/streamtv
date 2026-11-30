@@ -13,14 +13,17 @@
 
 ## 界面预览
 
-### 首页（影院级焦点横幅 + 快速选台 + 继续观看）
-![StreamTV 首页](docs/screenshots/v0130_home.png)
+### 首页（全新品牌标识 + 快速选台 + 最近观看）
+![StreamTV 首页](docs/screenshots/v0132_home.png)
 
 ### 频道墙（同频道多路合并 + 实时节目单进度 + 悬浮迷你播放器）
-![StreamTV 频道墙](docs/screenshots/v0130_channels.png)
+![StreamTV 频道墙](docs/screenshots/v0132_channels.png)
+
+### 节目单（TiviMate 风格横向时间轴 + 实时红线 + 一键回看）
+![StreamTV 节目单](docs/screenshots/v0132_guide.png)
 
 ### 订阅源管理（自动巡检 + 本机脚本服务 + 状态指示）
-![StreamTV 订阅源](docs/screenshots/v0130_sources.png)
+![StreamTV 订阅源](docs/screenshots/v0132_sources.png)
 
 ---
 
@@ -32,7 +35,7 @@
 - **启动自动拉取 + 6 小时静默刷新**：每次启动自动静默拉取 XMLTV 节目单，后台每 6 小时静默自动刷新已启用的订阅源与节目单；关闭的订阅源彻底不参与频道与统计展示。
 - **7 天回看与节目单**：流式解析 XMLTV（含 `.gz`），自动按 `tvg-id` / 台名对齐，支持 `default` / `append` / `shift` 回看时间窗。
 - **央视频官方直播页**：匹配央视与主流卫视频道时，支持通过内嵌浏览器直接打开官网高清直播页（不抓流、官方播放器解码）。
-- **现代播放控制与硬件适配**：悬浮磨砂玻璃控制岛、左右滑动调音量/亮度、倍速、逐帧、外挂字幕、画面比例、录像、DLNA 投屏、Android 画中画与遥控器 D-Pad 导航。
+- **现代播放控制与硬件适配**：贴边影院级控制栏、胶囊音量滑块、左右滑动调音量/亮度、倍速、逐帧、外挂字幕、画面比例、DLNA 投屏、Android 画中画与遥控器 D-Pad 导航。
 
 ---
 

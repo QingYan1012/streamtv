@@ -48,7 +48,12 @@ class _ChannelThumbState extends State<ChannelThumb> {
     if (widget.livePreview) {
       _settle = Timer(const Duration(milliseconds: 400), _request);
     }
-    _scheduleLogoLoad();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_logoReady) _scheduleLogoLoad();
   }
 
   @override

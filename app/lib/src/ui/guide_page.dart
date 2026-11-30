@@ -1046,6 +1046,7 @@ class _TiviMateTimelineState extends State<_TiviMateTimeline> {
                       ),
                     ),
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         InkWell(
                           onTap: () {
@@ -1096,42 +1097,48 @@ class _TiviMateTimelineState extends State<_TiviMateTimeline> {
                                 scheme.outlineVariant.withValues(alpha: 0.35)),
                         Expanded(
                           child: ClipRect(
-                            child: ListenableBuilder(
-                              listenable: _hScroll,
-                              builder: (context, _) {
-                                final offset =
-                                    _hScroll.hasClients ? _hScroll.offset : 0.0;
-                                return Stack(
-                                  clipBehavior: Clip.none,
-                                  children: [
-                                    for (final prog in progs)
-                                      _buildProgBlock(
-                                        context,
-                                        stored: stored,
-                                        epgId: epgId,
-                                        prog: prog,
-                                        dayStart: dayStart,
-                                        dayEnd: dayEnd,
-                                        now: now,
-                                        scrollOffset: offset,
-                                        viewportWidth: width - channelColWidth,
-                                      ),
-                                    if (nowX != null)
-                                      Positioned(
-                                        left: nowX - offset - 0.75,
-                                        top: 0,
-                                        bottom: 0,
-                                        child: IgnorePointer(
-                                          child: Container(
-                                            width: 1.5,
-                                            color: scheme.error
-                                                .withValues(alpha: 0.85),
+                            child: SizedBox(
+                              height: _rowHeight,
+                              child: ListenableBuilder(
+                                listenable: _hScroll,
+                                builder: (context, _) {
+                                  final offset = _hScroll.hasClients
+                                      ? _hScroll.offset
+                                      : 0.0;
+                                  return Stack(
+                                    fit: StackFit.expand,
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      for (final prog in progs)
+                                        _buildProgBlock(
+                                          context,
+                                          stored: stored,
+                                          epgId: epgId,
+                                          prog: prog,
+                                          dayStart: dayStart,
+                                          dayEnd: dayEnd,
+                                          now: now,
+                                          scrollOffset: offset,
+                                          viewportWidth:
+                                              width - channelColWidth,
+                                        ),
+                                      if (nowX != null)
+                                        Positioned(
+                                          left: nowX - offset - 0.75,
+                                          top: 0,
+                                          bottom: 0,
+                                          child: IgnorePointer(
+                                            child: Container(
+                                              width: 1.5,
+                                              color: scheme.error
+                                                  .withValues(alpha: 0.85),
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                  ],
-                                );
-                              },
+                                    ],
+                                  );
+                                },
+                              ),
                             ),
                           ),
                         ),

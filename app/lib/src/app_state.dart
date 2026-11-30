@@ -6,6 +6,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
@@ -89,11 +90,36 @@ class AppState extends ChangeNotifier {
   /// 不写成 getter 直接算：一个台名要跑两遍归一化加正则，几千台时几十毫秒，
   /// 列表每次重建都付一遍说不通。改到频道、抽检结论或默认路偏好时标脏，
   /// 下一次读的时候才重算——每处改完都会 notifyListeners，界面上的「N 路」不会过期。
+  bool _mergingAsync = false;
+  int _mergeGen = 0;
+
   List<MergedChannel> channelRows() {
     if (_mergedDirty) {
-      merged =
-          mergeChannels(channels, preferred: routePrefs, probe: channelProbe);
-      _mergedDirty = false;
+      if (channels.length <= 500) {
+        merged =
+            mergeChannels(channels, preferred: routePrefs, probe: channelProbe);
+        _mergedDirty = false;
+      } else if (!_mergingAsync) {
+        _mergingAsync = true;
+        final gen = ++_mergeGen;
+        final chSnap = channels;
+        final prefSnap = Map<String, String>.from(routePrefs);
+        final probeSnap = Map<String, ProbeResult>.from(channelProbe);
+        unawaited(
+          Isolate.run(() => mergeChannels(chSnap,
+                  preferred: prefSnap, probe: probeSnap))
+              .then((result) {
+            if (gen == _mergeGen) {
+              merged = result;
+              _mergedDirty = false;
+            }
+            _mergingAsync = false;
+            notifyListeners();
+          }).catchError((_) {
+            _mergingAsync = false;
+          }),
+        );
+      }
     }
     return merged;
   }
@@ -676,6 +702,8 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _loadChannels() async {
+    _mergeGen++;
+    _mergingAsync = false;
     final bySource = groupChannelsBySource;
     allGroups = await db.groups();
     // 儿童锁锁住的分组在列表、搜索与换台里都不该出现；解锁以后再放回来。
@@ -718,6 +746,10 @@ class AppState extends ChangeNotifier {
     channelStats = await db.channelStats(excludeGroups: lockedGroups);
     channelCounts = await db.channelCounts(excludeGroups: lockedGroups);
     mediaInfo = await db.allMediaInfo();
+    _rebuildEpgLookup();
+    if (channels.length > 500) {
+      channelRows();
+    }
     notifyListeners();
   }
 
