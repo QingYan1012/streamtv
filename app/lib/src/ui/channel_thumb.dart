@@ -82,13 +82,10 @@ class _ChannelThumbState extends State<ChannelThumb> {
       _logoReady = true;
       return;
     }
-    // 快速惯性滑动时延迟 90ms 再加载台标，跳过一闪而过的条目。
-    _logoDefer = Timer(const Duration(milliseconds: 90), () {
-      if (!mounted) return;
-      if (Scrollable.recommendDeferredLoadingForContext(context)) {
-        _scheduleLogoLoad();
-        return;
-      }
+    // 快速惯性滑动时延迟 120ms 再加载台标，跳过一闪而过的条目。
+    _logoDefer?.cancel();
+    _logoDefer = Timer(const Duration(milliseconds: 120), () {
+      if (!mounted || _logoReady) return;
       setState(() => _logoReady = true);
     });
   }

@@ -1,5 +1,7 @@
 # StreamTV
 
+🌐 **语言 / Language**：[🇨🇳 简体中文](README.md) | [🇺🇸 English](README.en.md) | [🇯🇵 日本語](README.ja.md) | [🇰🇷 한국어](README.ko.md)
+
 跨平台开源 M3U / IPTV 播放器（基于 Flutter + `media_kit` / `libmpv`），一套代码支持 **Windows / Android（手机 & Android TV）/ Linux**。
 
 > [!NOTE]

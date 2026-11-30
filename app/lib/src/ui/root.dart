@@ -14,6 +14,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../app_state.dart';
+import '../i18n.dart';
 import '../official_live.dart';
 import 'brand_logo.dart';
 import 'channels_page.dart';
@@ -54,17 +55,20 @@ class _Destination {
   final String section;
 }
 
-const _mainItems = [
-  _Destination('首页', '首页', '接着看、正在播和这个库的现状', LucideIcons.house, '浏览'),
-  _Destination('频道', '频道', '已登记订阅里的全部频道，点一下直接起播', LucideIcons.tv, '浏览'),
-  _Destination('央视频', '央视频', '官网免费直播台：官方画面与解码，本机不抓流', LucideIcons.radio, '浏览'),
-  _Destination('节目单', '节目单', '按 XMLTV 时间轴看当前与后续节目', LucideIcons.calendar, '浏览'),
-  _Destination('源', '订阅源', 'M3U 地址、本机脚本与常驻服务', LucideIcons.database, '接入'),
-];
+List<_Destination> _localizedMainItems(AppStrings s) => [
+      _Destination(s.navHome, s.navHome, s.tr(zh: '接着看、正在播和这个库的现状', en: 'Continue watching & library status', ja: '視聴履歴とライブラリ概要', ko: '이어보기 및 라이브러리 현황'), LucideIcons.house, s.sectionBrowse),
+      _Destination(s.navChannels, s.navChannels, s.tr(zh: '已登记订阅里的全部频道，点一下直接起播', en: 'All channels from enabled playlists', ja: '有効なプレイリストの全チャンネル', ko: '활성화된 재생목록의 전체 채널'), LucideIcons.tv, s.sectionBrowse),
+      _Destination(s.navOfficial, s.navOfficial, s.tr(zh: '官网免费直播台：官方画面与解码，本机不抓流', en: 'Official free live streams in embedded player', ja: '公式無料ライブ配信', ko: '공식 무료 실시간 방송'), LucideIcons.radio, s.sectionBrowse),
+      _Destination(s.navGuide, s.navGuide, s.tr(zh: '按 XMLTV 时间轴看当前与后续节目', en: 'TiviMate-style XMLTV timeline guide', ja: 'XMLTV タイムライン番組表', ko: 'XMLTV 타임라인 편성표'), LucideIcons.calendar, s.sectionBrowse),
+      _Destination(s.navSources, s.navSources, s.tr(zh: 'M3U 地址、本机脚本与常驻服务', en: 'M3U URLs, local scripts & services', ja: 'M3U URL・スクリプト・サービス', ko: 'M3U 주소 및 스크립트 관리'), LucideIcons.database, s.sectionConnect),
+    ];
 
-/// 设置放在面板底部，和原生应用的 footer 菜单项一样；索引仍接在 `_mainItems` 之后。
-const _settingsItem = _Destination(
-    '设置', '设置', '外观、全局请求头、开机自启与备份', LucideIcons.sliders_horizontal, '系统');
+_Destination _localizedSettingsItem(AppStrings s) => _Destination(
+    s.navSettings,
+    s.navSettings,
+    s.tr(zh: '外观、语言、全局请求头与备份', en: 'Appearance, language, headers & backup', ja: '外観・言語・ヘッダー・バックアップ', ko: '화면, 언어, 헤더 및 백업'),
+    LucideIcons.sliders_horizontal,
+    s.tr(zh: '系统', en: 'System', ja: 'システム', ko: '시스템'));
 
 enum _PaneMode { hidden, compact, open }
 
@@ -84,7 +88,7 @@ class _RootPageState extends State<RootPage> with WindowListener {
 
   /// 设置接在 `_mainItems` 之后，和面板底部那个 footer 条目用同一个下标。
   /// 常量表达式里取不了列表的 `length`，所以做成实例 getter，加条目时不必回来改数字。
-  int get _settingsIndex => _mainItems.length;
+  int get _settingsIndex => 5;
 
   /// 窄屏（Android）底部导航：首页、频道、央视频、节目单、订阅源五项一字排开，一键直达。
   static const _barIndexes = [
@@ -110,7 +114,7 @@ class _RootPageState extends State<RootPage> with WindowListener {
     widget.state.addListener(_onStateChanged);
     // 取证用：固定起始目的地，配合 STREAMTV_UI_SHOT 逐页出图。
     final page = int.tryParse(Platform.environment['STREAMTV_UI_PAGE'] ?? '');
-    if (page != null) _index = page.clamp(0, _mainItems.length);
+    if (page != null) _index = page.clamp(0, _settingsIndex);
     // 取证用：一帧后按 STREAMTV_DEMO_PLAYER 那套目标起播，让画布上的迷你播放卡有真内容可拍。
     // 播放页会盖住画布，所以这里留在外壳里起播，不进播放页。
     final demo = (Platform.environment['STREAMTV_UI_PLAY'] ?? '').trim();
@@ -285,10 +289,13 @@ class _RootPageState extends State<RootPage> with WindowListener {
       _titleBarBrightness = brightness;
       unawaited(applyTitleBarBrightness(brightness));
     }
+    final strings = widget.state.strings;
+    final mainItems = _localizedMainItems(strings);
+    final settingsItem = _localizedSettingsItem(strings);
     final mode = _paneModeFor(MediaQuery.sizeOf(context).width);
     final page = _pageAt(_index);
     final item =
-        _index < _mainItems.length ? _mainItems[_index] : _settingsItem;
+        _index < mainItems.length ? mainItems[_index] : settingsItem;
     final navigationScheme = Theme.of(context).colorScheme;
     final navigationLabel = Theme.of(context).textTheme.labelMedium;
 
@@ -308,6 +315,9 @@ class _RootPageState extends State<RootPage> with WindowListener {
                 _Pane(
                   mode: mode,
                   index: _index,
+                  strings: strings,
+                  mainItems: mainItems,
+                  settingsItem: settingsItem,
                   material: widget.state.paneMaterial,
                   onTogglePin: () =>
                       widget.state.setPanePinned(!widget.state.panePinned),
@@ -343,11 +353,11 @@ class _RootPageState extends State<RootPage> with WindowListener {
                     destinations: [
                       for (final position in _barIndexes)
                         NavigationDestination(
-                            icon: Icon(_mainItems[position].icon),
-                            label: _mainItems[position].label),
+                            icon: Icon(mainItems[position].icon),
+                            label: mainItems[position].label),
                       NavigationDestination(
-                          icon: Icon(_settingsItem.icon),
-                          label: _settingsItem.label),
+                          icon: Icon(settingsItem.icon),
+                          label: settingsItem.label),
                     ],
                   )
                 // 节目单、记录、录像、源不在这条底栏里：不要假装选中「首页」，
@@ -372,11 +382,11 @@ class _RootPageState extends State<RootPage> with WindowListener {
                       destinations: [
                         for (final position in _barIndexes)
                           NavigationDestination(
-                              icon: Icon(_mainItems[position].icon),
-                              label: _mainItems[position].label),
+                              icon: Icon(mainItems[position].icon),
+                              label: mainItems[position].label),
                         NavigationDestination(
-                            icon: Icon(_settingsItem.icon),
-                            label: _settingsItem.label),
+                            icon: Icon(settingsItem.icon),
+                            label: settingsItem.label),
                       ],
                     ),
                   )
@@ -430,6 +440,9 @@ class _Pane extends StatelessWidget {
   const _Pane(
       {required this.mode,
       required this.index,
+      required this.strings,
+      required this.mainItems,
+      required this.settingsItem,
       required this.material,
       required this.onTogglePin,
       required this.onToggleMaterial,
@@ -437,6 +450,9 @@ class _Pane extends StatelessWidget {
 
   final _PaneMode mode;
   final int index;
+  final AppStrings strings;
+  final List<_Destination> mainItems;
+  final _Destination settingsItem;
 
   /// 面材质（`mica` / `solid`），只用来给底部那颗胶囊显示当前档与切换。
   final String material;
@@ -459,7 +475,7 @@ class _Pane extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 6),
-          _PaneBrand(open: _open, onTogglePin: onTogglePin),
+          _PaneBrand(open: _open, strings: strings, onTogglePin: onTogglePin),
           const SizedBox(height: 2),
           // 横屏或小窗口时导航区放不下：让它自己滚，设置项留在底部常驻，
           // 不然「设置」会被挤出屏幕，又没有底部导航可以兜底。
@@ -468,14 +484,14 @@ class _Pane extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (var i = 0; i < _mainItems.length; i++) ...[
+                  for (var i = 0; i < mainItems.length; i++) ...[
                     // 只在段落换掉的那一条前面插一个小标题；收成图标列时整段隐掉。
                     if (_open &&
                         (i == 0 ||
-                            _mainItems[i - 1].section != _mainItems[i].section))
-                      _PaneSection(label: _mainItems[i].section),
+                            mainItems[i - 1].section != mainItems[i].section))
+                      _PaneSection(label: mainItems[i].section),
                     _PaneItem(
-                      item: _mainItems[i],
+                      item: mainItems[i],
                       selected: index == i,
                       showLabel: _open,
                       onTap: () => onSelect(i),
@@ -492,10 +508,10 @@ class _Pane extends StatelessWidget {
                   Divider(color: Theme.of(context).colorScheme.outlineVariant),
             ),
           _PaneItem(
-            item: _settingsItem,
-            selected: index == _mainItems.length,
+            item: settingsItem,
+            selected: index == mainItems.length,
             showLabel: _open,
-            onTap: () => onSelect(_mainItems.length),
+            onTap: () => onSelect(mainItems.length),
           ),
           // 央视频基调是平面纸卡，没有 Mica 这回事；材质胶囊只在两套旧基调里出现。
           if (!ysp)
@@ -519,9 +535,14 @@ class _Pane extends StatelessWidget {
 /// 面板顶部：品牌色块 + 名称与一行说明 + 展开/收起按钮。
 /// 收成图标列时色块与箭头上下排：48 宽塞不下两者并排，原先会把箭头挤成一条细缝。
 class _PaneBrand extends StatelessWidget {
-  const _PaneBrand({required this.open, required this.onTogglePin});
+  const _PaneBrand({
+    required this.open,
+    required this.strings,
+    required this.onTogglePin,
+  });
 
   final bool open;
+  final AppStrings strings;
   final VoidCallback onTogglePin;
 
   @override
@@ -574,7 +595,7 @@ class _PaneBrand extends StatelessWidget {
                     style: FluentType.navItem(theme.textTheme, selected: true)
                         .copyWith(
                             fontWeight: FontWeight.w700, letterSpacing: .2)),
-                Text('高清直播 · 订阅 · 节目单',
+                Text(strings.brandSubtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

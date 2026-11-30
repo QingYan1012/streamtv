@@ -7,12 +7,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
-import 'dart:ui' show Color;
+import 'dart:ui' show Color, Locale;
 
 import 'package:flutter/foundation.dart';
 import 'package:streamtv_core/streamtv_core.dart';
 
 import 'channel_merge.dart';
+import 'i18n.dart';
 import 'pin_lock.dart';
 import 'playback/playback_controller.dart';
 import 'playback/preview_service.dart';
@@ -168,6 +169,23 @@ class AppState extends ChangeNotifier {
   static const channelGroupModes = ['group', 'source', 'merged'];
 
   bool get groupChannelsBySource => channelGroupMode == 'source';
+
+  String appLocale = '';
+  static const _appLocaleKey = 'app_locale';
+
+  AppStrings get strings => AppStrings.fromCode(appLocale);
+
+  Locale? get effectiveLocale =>
+      appLocale.isEmpty ? null : Locale(appLocale);
+
+  Future<void> setAppLocale(String code) async {
+    final normalized = code.trim().toLowerCase();
+    final next = supportedAppLocales.contains(normalized) ? normalized : '';
+    if (appLocale == next) return;
+    appLocale = next;
+    await db.setMeta(_appLocaleKey, next);
+    notifyListeners();
+  }
 
   /// 「同名合并」：一个台名一行，几路来源收进这一行的候选里。
   bool get mergeSameName => channelGroupMode == 'merged';
@@ -592,6 +610,8 @@ class AppState extends ChangeNotifier {
     // 空串是「跟随系统」写回去的样子；不在色板里的旧值直接忽略。
     final accent = await db.meta(_accentSeedKey);
     if (accent != null && accentSeeds.contains(accent)) accentSeed = accent;
+    final loc = (await db.meta(_appLocaleKey) ?? '').trim().toLowerCase();
+    appLocale = supportedAppLocales.contains(loc) ? loc : '';
     sourcesDirectory = (await db.meta(_sourcesDirectoryKey) ?? '').trim();
     appLockEnabled = (await db.meta(_appLockEnabledKey)) == '1';
     _appLockSalt = (await db.meta(_appLockSaltKey) ?? '').trim();
@@ -746,44 +766,65 @@ class AppState extends ChangeNotifier {
     channelStats = await db.channelStats(excludeGroups: lockedGroups);
     channelCounts = await db.channelCounts(excludeGroups: lockedGroups);
     mediaInfo = await db.allMediaInfo();
-    _rebuildEpgLookup();
-    if (channels.length > 500) {
-      channelRows();
-    }
     notifyListeners();
+    if (epg.programmeCount > 0) {
+      unawaited(_rebuildEpgLookupAsync());
+    }
   }
 
   Future<void> _loadEpg() async {
     final rows = await db.epgRows(
         from: DateTime.now().subtract(const Duration(days: 2)));
-    final index = EpgIndex();
-    // 频道元数据要先入索引：`resolveChannelId` 全靠它把 M3U 的 tvg-id/台名对上节目单。
-    for (final channel in await db.epgChannels()) {
-      index.addChannel(channel);
-    }
-    for (final row in rows) {
-      index.addProgramme(row.programme);
-    }
-    index.finalize();
+    final epgChannels = await db.epgChannels();
+    final index = await Isolate.run(() {
+      final idx = EpgIndex();
+      for (final channel in epgChannels) {
+        idx.addChannel(channel);
+      }
+      for (final row in rows) {
+        idx.addProgramme(row.programme);
+      }
+      idx.finalize();
+      return idx;
+    });
     epg = index;
     final stamp = await db.meta('epg_fetched_at');
     epgFetchedAt = stamp == null
         ? null
         : DateTime.fromMillisecondsSinceEpoch(int.tryParse(stamp) ?? 0);
-    _rebuildEpgLookup();
+    await _rebuildEpgLookupAsync();
+    notifyListeners();
+  }
+
+  int _epgLookupGen = 0;
+
+  Future<void> _rebuildEpgLookupAsync() async {
+    final gen = ++_epgLookupGen;
+    final snapshot = channels;
+    final index = epg;
+    final next = <String, String>{};
+    for (var i = 0; i < snapshot.length; i++) {
+      if (gen != _epgLookupGen) return;
+      final stored = snapshot[i];
+      final channel = stored.channel;
+      final id = index.resolveChannelId(
+          tvgId: channel.tvgId,
+          tvgName: channel.tvgName,
+          channelName: channel.name);
+      if (id != null) next[stored.urlKey] = id;
+      if (i > 0 && i % 1000 == 0) {
+        await Future<void>.delayed(Duration.zero);
+      }
+    }
+    if (gen != _epgLookupGen) return;
+    _epgIdByUrl
+      ..clear()
+      ..addAll(next);
     notifyListeners();
   }
 
   void _rebuildEpgLookup() {
-    _epgIdByUrl.clear();
-    for (final stored in channels) {
-      final channel = stored.channel;
-      final id = epg.resolveChannelId(
-          tvgId: channel.tvgId,
-          tvgName: channel.tvgName,
-          channelName: channel.name);
-      if (id != null) _epgIdByUrl[stored.urlKey] = id;
-    }
+    unawaited(_rebuildEpgLookupAsync());
   }
 
   // ---- 源管理 ----

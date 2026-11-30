@@ -272,6 +272,13 @@ class _StreamTvAppState extends State<StreamTvApp> with WidgetsBindingObserver {
                 material: widget.state.paneMaterial,
                 accent: widget.state.accentColor),
             themeMode: AppTheme.mode(widget.state.themeMode),
+            locale: widget.state.effectiveLocale,
+            supportedLocales: const [
+              Locale('zh'),
+              Locale('en'),
+              Locale('ja'),
+              Locale('ko'),
+            ],
             // 聚焦框与壁纸盖在 Navigator 之上：播放页和弹层里的焦点控件才框得到。
             // 壁纸单独一层是因为影音基调把底色让成了透明，全靠它铺背景。
             builder: (context, child) => AppLockHost(

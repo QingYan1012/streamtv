@@ -1,7 +1,7 @@
 name: streamtv
 description: 跨平台 M3U / IPTV 播放器（Android、Windows、Linux）
 publish_to: none
-version: 0.1.32+33
+version: 0.1.33+34
 
 environment:
   sdk: ^3.5.0

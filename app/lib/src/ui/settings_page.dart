@@ -330,6 +330,25 @@ class _SettingsPageState extends State<SettingsPage> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                _FieldLabel(widget.state.strings.languageLabel),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final (code, label) in [
+                      ('', widget.state.strings.langSystem),
+                      ('zh', '🇨🇳 简体中文'),
+                      ('en', '🇺🇸 English'),
+                      ('ja', '🇯🇵 日本語'),
+                      ('ko', '🇰🇷 한국어'),
+                    ])
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: widget.state.appLocale == code,
+                        onSelected: (_) => widget.state.setAppLocale(code),
+                      ),
+                  ],
+                ),
                 const _FieldLabel('配色模式'),
                 SegmentedButton<String>(
                   showSelectedIcon: !tight,
