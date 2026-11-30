@@ -3,10 +3,21 @@
 跨平台开源 M3U / IPTV 播放器（基于 Flutter + `media_kit` / `libmpv`），一套代码支持 **Windows / Android（手机 & Android TV）/ Linux**。
 
 > [!NOTE]
-> 本项目**不内置任何直播源或频道地址**，请自行添加合法合规的 M3U / M3U8 订阅源。
+> - 本项目**不内置任何直播源或频道地址**，所有资料内容均来源于网络公开资源，仅供学习交流与测试研究使用。
+> - 如涉及版权或侵权问题，请联系 **chuxinbengui@gmail.com**，核实后将第一时间删除。
+> - 本项目代码基于 **MIT License** 完全开源。
+>
 > 配套的 7×24h 自动扫描聚合源仓库见：**[QingYan1012/streamtv-sources](https://github.com/QingYan1012/streamtv-sources)**
-> - 正常频道（国内推荐）：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/live.m3u`
-> - 正常频道（国内备用）：`https://fastly.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/live.m3u`
+> - 正常频道总表（国内推荐）：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/live.m3u`
+> - 正常频道总表（国内备用）：`https://fastly.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/live.m3u`
+> - 国内汇整源（国内推荐）：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn.m3u`
+> - 国内央视频道：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_cctv.m3u`
+> - 国内地方电视：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_local.m3u`
+> - 国内三方源：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_third.m3u`
+> - 英语频道（GitHub）：`https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/playlists/en.m3u`
+> - 日语频道（GitHub）：`https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/playlists/ja.m3u`
+> - 韩语频道（GitHub）：`https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/playlists/ko.m3u`
+> - 多语种频道（GitHub）：`https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/playlists/multi.m3u`
 > - 18+ 独立源（国内推荐，按需订阅）：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/adult.m3u`
 
 ---
