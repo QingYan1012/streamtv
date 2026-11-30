@@ -5,8 +5,9 @@
 > [!NOTE]
 > 本项目**不内置任何直播源或频道地址**，请自行添加合法合规的 M3U / M3U8 订阅源。
 > 配套的 7×24h 自动扫描聚合源仓库见：**[QingYan1012/streamtv-sources](https://github.com/QingYan1012/streamtv-sources)**
-> - 订阅地址（jsDelivr 镜像）：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/live.m3u`
-> - 备用镜像：`https://fastly.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/live.m3u`
+> - 正常频道（国内推荐）：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/live.m3u`
+> - 正常频道（国内备用）：`https://fastly.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/live.m3u`
+> - 18+ 独立源（国内推荐，按需订阅）：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/adult.m3u`
 
 ---
 
