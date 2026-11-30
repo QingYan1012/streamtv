@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../app_state.dart';
+import 'brand_logo.dart';
 import 'fluent.dart';
 import 'format.dart';
+import 'history_page.dart';
 import 'player_page.dart';
 import 'skin.dart';
 
@@ -14,8 +16,6 @@ import 'skin.dart';
 enum HomeTarget {
   channels,
   guide,
-  history,
-  recordings,
   sources,
   settings
 }
@@ -55,13 +55,11 @@ class HomePage extends StatelessWidget {
               onOpenPlayer: onOpenPlayer,
             ),
             const SizedBox(height: Fluent.gapXl),
-            _ContinueWatching(state: state, go: go),
+            _RecentWatching(state: state, go: go),
             const SizedBox(height: Fluent.gapXl),
             _LibraryStats(state: state, go: go),
             const SizedBox(height: Fluent.gapXl),
             _QuickActions(state: state, go: go),
-            const SizedBox(height: Fluent.gapXl),
-            _RecentHistory(state: state, go: go),
           ],
         );
       },
@@ -144,9 +142,8 @@ class _HeroSpotlight extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(LucideIcons.sparkles,
-                          size: 13, color: scheme.primary),
-                      const SizedBox(width: 5),
+                      const StreamTvLogo(size: 16),
+                      const SizedBox(width: 6),
                       Text(
                         hasChannels ? '媒体库已就绪' : '欢迎使用 StreamTV',
                         style: TextStyle(
@@ -272,6 +269,8 @@ class _HeroSpotlight extends StatelessWidget {
             child: channel.logo != null && channel.logo!.isNotEmpty
                 ? CachedNetworkImage(
                     imageUrl: channel.logo!,
+                    memCacheWidth: 128,
+                    memCacheHeight: 128,
                     fit: BoxFit.contain,
                     errorWidget: (_, __, ___) =>
                         Icon(LucideIcons.tv, color: scheme.primary, size: 22),
@@ -537,6 +536,8 @@ class _QuickChannelCardState extends State<_QuickChannelCard> {
                               item.channel.logo!.isNotEmpty
                           ? CachedNetworkImage(
                               imageUrl: item.channel.logo!,
+                              memCacheWidth: 96,
+                              memCacheHeight: 96,
                               fit: BoxFit.contain,
                               errorWidget: (_, __, ___) => Icon(
                                 LucideIcons.tv,
@@ -587,27 +588,27 @@ class _QuickChannelCardState extends State<_QuickChannelCard> {
   }
 }
 
-/// 继续观看：横向卡片，只列真正有续播点的记录。
-class _ContinueWatching extends StatelessWidget {
-  const _ContinueWatching({required this.state, required this.go});
+/// 最近观看：统一展示播过的频道与续播进度，按台名去重避免重复卡片。
+class _RecentWatching extends StatelessWidget {
+  const _RecentWatching({required this.state, required this.go});
 
   final AppState state;
   final void Function(HomeTarget) go;
 
   @override
   Widget build(BuildContext context) {
-    final items = state.resumable.take(8).toList(growable: false);
+    final items = _dedupedHistory(state.history).take(10).toList(growable: false);
     return _Section(
-      title: '继续观看',
+      title: '最近观看',
       trailing: items.isEmpty
           ? null
           : TextButton(
-              onPressed: () => go(HomeTarget.history),
-              child: const Text('全部记录')),
+              onPressed: () => _showHistorySheet(context, state),
+              child: const Text('查看全部')),
       child: items.isEmpty
           ? _Hint(
               icon: LucideIcons.rotate_ccw_clock,
-              text: '播过一半的回看或点播内容会出现在这里，接着上次位置继续。',
+              text: '播过的频道、回看或点播内容会出现在这里，点一下接着上次位置继续。',
               action: state.channels.isEmpty
                   ? null
                   : TextButton(
@@ -615,18 +616,69 @@ class _ContinueWatching extends StatelessWidget {
                       child: const Text('去挑一台')),
             )
           : SizedBox(
-              height: 126,
+              height: 132,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: items.length,
                 separatorBuilder: (_, __) =>
                     const SizedBox(width: Fluent.gapSm + 2),
-                itemBuilder: (context, index) =>
-                    _ResumeCard(item: items[index], state: state),
+                itemBuilder: (context, index) => RepaintBoundary(
+                  child: _ResumeCard(item: items[index], state: state),
+                ),
               ),
             ),
     );
   }
+}
+
+List<PlayHistoryRecord> _dedupedHistory(List<PlayHistoryRecord> history) {
+  final seen = <String>{};
+  final result = <PlayHistoryRecord>[];
+  for (final item in history) {
+    final key = '${item.kind}|${item.name.trim().toLowerCase()}';
+    if (seen.add(key)) {
+      result.add(item);
+    }
+  }
+  return result;
+}
+
+Future<void> _showHistorySheet(BuildContext context, AppState state) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (sheetContext) => SizedBox(
+      height: MediaQuery.sizeOf(sheetContext).height * 0.78,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 16, 8),
+            child: Row(
+              children: [
+                Text(
+                  '全部播放记录',
+                  style: Theme.of(sheetContext)
+                      .textTheme
+                      .titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const Spacer(),
+                IconButton(
+                  tooltip: '关闭',
+                  onPressed: () => Navigator.of(sheetContext).pop(),
+                  icon: const Icon(LucideIcons.x),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(child: HistoryPage(state: state)),
+        ],
+      ),
+    ),
+  );
 }
 
 class _ResumeCard extends StatelessWidget {
@@ -730,7 +782,7 @@ class _LibraryStats extends StatelessWidget {
       _StatTile('频道', state.channels.length, LucideIcons.tv,
           const Color(0xFF818CF8), () => go(HomeTarget.channels)),
       _StatTile('播放记录', state.history.length, LucideIcons.rotate_ccw_clock,
-          const Color(0xFF34D399), () => go(HomeTarget.history)),
+          const Color(0xFF34D399), () => _showHistorySheet(context, state)),
       _StatTile('节目单', state.epg.programmeCount, LucideIcons.calendar_days,
           const Color(0xFFFBBF24), () => go(HomeTarget.guide)),
     ];
@@ -848,89 +900,12 @@ class _QuickActions extends StatelessWidget {
             label: const Text('抓取节目单'),
           ),
           OutlinedButton.icon(
-            onPressed: () => go(HomeTarget.recordings),
-            icon: const Icon(LucideIcons.clapperboard, size: 16),
-            label: const Text('录像'),
-          ),
-          OutlinedButton.icon(
             onPressed: () => go(HomeTarget.settings),
             icon: const Icon(LucideIcons.sliders_horizontal, size: 16),
             label: const Text('设置'),
           ),
         ],
       ),
-    );
-  }
-}
-
-/// 最近五条：点一下就接着播，多余的走「播放记录」页。
-class _RecentHistory extends StatelessWidget {
-  const _RecentHistory({required this.state, required this.go});
-
-  final AppState state;
-  final void Function(HomeTarget) go;
-
-  @override
-  Widget build(BuildContext context) {
-    final items = state.history.take(5).toList(growable: false);
-    final scheme = Theme.of(context).colorScheme;
-    return _Section(
-      title: '最近播放',
-      trailing: items.isEmpty
-          ? null
-          : TextButton(
-              onPressed: () => go(HomeTarget.history),
-              child: const Text('查看全部')),
-      child: items.isEmpty
-          ? const _Hint(
-              icon: LucideIcons.rotate_ccw_clock,
-              text: '这里会列出最近播过的频道和录像。',
-              action: null)
-          : Card(
-              margin: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                children: [
-                  for (var i = 0; i < items.length; i++) ...[
-                    if (i > 0)
-                      Divider(
-                        height: 1,
-                        indent: 52,
-                        color: scheme.outlineVariant.withValues(alpha: 0.4),
-                      ),
-                    ListTile(
-                      dense: true,
-                      leading: Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Icon(
-                          items[i].kind == 'local'
-                              ? LucideIcons.file_video_camera
-                              : LucideIcons.tv,
-                          size: 16,
-                          color: scheme.primary,
-                        ),
-                      ),
-                      title: Text(items[i].name,
-                          maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(
-                          '${dayLabel(items[i].lastPlayedAt, DateTime.now())} · ${formatClock(items[i].lastPlayedAt)} · ${formatProgress(items[i])}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
-                      trailing: const Icon(LucideIcons.play, size: 16),
-                      onTap: () async {
-                        await state.playHistoryItem(items[i]);
-                        if (context.mounted) await openPlayer(context, state);
-                      },
-                    ),
-                  ],
-                ],
-              ),
-            ),
     );
   }
 }

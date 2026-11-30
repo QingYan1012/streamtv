@@ -15,17 +15,16 @@ import 'package:window_manager/window_manager.dart';
 
 import '../app_state.dart';
 import '../official_live.dart';
+import 'brand_logo.dart';
 import 'channels_page.dart';
 import 'dpad.dart';
 import 'fluent.dart';
 import 'global_search.dart';
 import 'guide_page.dart';
-import 'history_page.dart';
 import 'home_page.dart';
 import 'index_search.dart';
 import 'official_live_page.dart';
 import 'player_page.dart';
-import 'recordings_page.dart';
 import 'settings_page.dart';
 import 'skin.dart';
 import 'sources_page.dart';
@@ -60,16 +59,12 @@ const _mainItems = [
   _Destination('频道', '频道', '已登记订阅里的全部频道，点一下直接起播', LucideIcons.tv, '浏览'),
   _Destination('央视频', '央视频', '官网免费直播台：官方画面与解码，本机不抓流', LucideIcons.radio, '浏览'),
   _Destination('节目单', '节目单', '按 XMLTV 时间轴看当前与后续节目', LucideIcons.calendar, '浏览'),
-  _Destination(
-      '记录', '播放记录', '播过的频道与文件，能接着上次的进度继续', LucideIcons.rotate_ccw_clock, '媒体库'),
-  _Destination(
-      '录像', '录像', '播放页随手录与节目单排期录的节目，可回放或删除', LucideIcons.list_video, '媒体库'),
   _Destination('源', '订阅源', 'M3U 地址、本机脚本与常驻服务', LucideIcons.database, '接入'),
 ];
 
 /// 设置放在面板底部，和原生应用的 footer 菜单项一样；索引仍接在 `_mainItems` 之后。
 const _settingsItem = _Destination(
-    '设置', '设置', '外观、全局请求头、开机自启、录像与备份', LucideIcons.sliders_horizontal, '系统');
+    '设置', '设置', '外观、全局请求头、开机自启与备份', LucideIcons.sliders_horizontal, '系统');
 
 enum _PaneMode { hidden, compact, open }
 
@@ -85,9 +80,7 @@ class _RootPageState extends State<RootPage> with WindowListener {
   static const _channelsIndex = 1;
   static const _officialIndex = 2;
   static const _guideIndex = 3;
-  static const _historyIndex = 4;
-  static const _recordingsIndex = 5;
-  static const _sourcesIndex = 6;
+  static const _sourcesIndex = 4;
 
   /// 设置接在 `_mainItems` 之后，和面板底部那个 footer 条目用同一个下标。
   /// 常量表达式里取不了列表的 `length`，所以做成实例 getter，加条目时不必回来改数字。
@@ -202,15 +195,6 @@ class _RootPageState extends State<RootPage> with WindowListener {
   }
 
   Future<void> _shutDownAndClose() async {
-    try {
-      // 正在录的先把文件收掉：ffmpeg 被硬杀会留下一段没结尾的裸流，回放多半打不开。
-      // 这一步给足时间（进程自己有 SIGTERM→SIGKILL 的收尾），下面两步才是抢端口的。
-      await widget.state
-          .stopRunningRecordings()
-          .timeout(const Duration(seconds: 12));
-    } on Object catch (e) {
-      debugPrint('退出前收尾定时录制失败：$e');
-    }
     try {
       // 常驻脚本占着本机端口，留在后台等于下次起应用时被自己挡在门外。
       // 加超时：某个子进程不接 SIGTERM 也不能把关闭窗口拖死。
@@ -422,8 +406,6 @@ class _RootPageState extends State<RootPage> with WindowListener {
         ),
       _officialIndex => OfficialLiveHomePage(state: state),
       _guideIndex => GuidePage(state: state),
-      _historyIndex => HistoryPage(state: state),
-      _recordingsIndex => RecordingsPage(state: state),
       _sourcesIndex => SourcesPage(state: state),
       _ => SettingsPage(state: state),
     };
@@ -433,8 +415,6 @@ class _RootPageState extends State<RootPage> with WindowListener {
   void _goFromHome(HomeTarget target) => _select(switch (target) {
         HomeTarget.channels => _channelsIndex,
         HomeTarget.guide => _guideIndex,
-        HomeTarget.history => _historyIndex,
-        HomeTarget.recordings => _recordingsIndex,
         HomeTarget.sources => _sourcesIndex,
         HomeTarget.settings => _settingsIndex,
       });
@@ -545,27 +525,8 @@ class _PaneBrand extends StatelessWidget {
     final scheme = theme.colorScheme;
     final skin = context.skin;
     final ysp = skin.isYangshipin;
-    final side = open ? 32.0 : 28.0;
-    final logo = Container(
-      width: side,
-      height: side,
-      decoration: BoxDecoration(
-        // 强调色从左上到右下压深一档，比单色块更接近参考图里那颗品牌标。
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: ysp
-              ? const [Color(0xFFF22B32), Color(0xFFC8141C)]
-              : [
-                  scheme.primary,
-                  Fluent.bleed(scheme.primary, scheme.surface, 0.32),
-                ],
-        ),
-        borderRadius: BorderRadius.circular(open ? 10 : 8),
-      ),
-      child:
-          Icon(LucideIcons.play, size: open ? 17.0 : 15.0, color: Colors.white),
-    );
+    final side = open ? 34.0 : 28.0;
+    final logo = StreamTvLogo(size: side);
     if (!open) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(7, 2, 7, 4),
@@ -608,7 +569,7 @@ class _PaneBrand extends StatelessWidget {
                     style: FluentType.navItem(theme.textTheme, selected: true)
                         .copyWith(
                             fontWeight: FontWeight.w700, letterSpacing: .2)),
-                Text(ysp ? '央视官方 · 订阅 · 录像' : '直播 · 订阅 · 录像回看',
+                Text('高清直播 · 订阅 · 节目单',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -1295,6 +1256,8 @@ class _MiniPlayerState extends State<_MiniPlayer> {
                                 borderRadius: BorderRadius.circular(4),
                                 child: CachedNetworkImage(
                                     imageUrl: logo,
+                                    memCacheWidth: 96,
+                                    memCacheHeight: 96,
                                     fit: BoxFit.contain,
                                     errorWidget: (_, __, ___) => const Center(
                                         child: Icon(LucideIcons.tv, size: 15))),

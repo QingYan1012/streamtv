@@ -7,8 +7,6 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:streamtv_core/streamtv_core.dart';
 
 import '../app_state.dart';
-import '../playback/ffmpeg_recorder.dart';
-import '../playback/recording_service.dart';
 import '../system/startup.dart';
 import 'app_lock.dart';
 import 'config_backup.dart';
@@ -30,19 +28,11 @@ class _SettingsPageState extends State<SettingsPage> {
   late final TextEditingController _other = TextEditingController(
       text: formatHeaderLines(_withoutUa(widget.state.globalHeaders)));
 
-  /// 录像目录：进入页面时先显示已保存的值，空的就现算默认目录。
-  late final TextEditingController _recordDir =
-      TextEditingController(text: widget.state.recordingsDirectory);
-
   /// 源列表目录：只显示设置里存的值，留空表示用默认目录。
   late final TextEditingController _sourceDir =
       TextEditingController(text: widget.state.sourcesDirectory);
 
   String _sourceHint = '留空则存到应用数据目录下的 playlists';
-
-  /// 录制依赖本机 ffmpeg，进来就先查一次，别等用户点录制才发现没装。
-  String _recordHint =
-      AppState.supportsLocalScripts ? '留空则用系统「视频/StreamTV」目录' : '当前平台不支持本地录像';
 
   /// 取证用：值就是滚过去的像素，给了才建控制器。静态截图只能拍到视口内的分区，
   /// 长页面中间的分区要靠这个偏移滚出来。
@@ -60,19 +50,6 @@ class _SettingsPageState extends State<SettingsPage> {
   void initState() {
     super.initState();
     _refreshSourceHint();
-    if (_recordDir.text.isEmpty) {
-      widget.state.ensureRecordingsDirectory().then((path) {
-        if (mounted && _recordDir.text.isEmpty) _recordDir.text = path;
-      });
-    }
-    if (AppState.supportsLocalScripts) {
-      findFfmpeg().then((path) {
-        if (!mounted) return;
-        setState(() => _recordHint = path == null
-            ? '录制要用本机 ffmpeg，现在 PATH 里找不到；装上或把目录加进 PATH 即可。'
-            : '录制用本机 ffmpeg：$path');
-      });
-    }
   }
 
   /// 目录空着时把默认位置算出来写进说明，用户不用去翻应用数据目录。
@@ -89,7 +66,6 @@ class _SettingsPageState extends State<SettingsPage> {
   void dispose() {
     _userAgent.dispose();
     _other.dispose();
-    _recordDir.dispose();
     _sourceDir.dispose();
     _scroll?.dispose();
     super.dispose();
@@ -583,62 +559,6 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
       ),
       _Section(
-        weight: 3,
-        title: '录像',
-        subtitle: '播放页录下的频道按原样存成 .ts，可在「录像」页回放或删除。',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ListenableBuilder(
-              listenable: _recordDir,
-              builder: (context, _) => TextField(
-                controller: _recordDir,
-                decoration: InputDecoration(
-                  labelText: '保存目录',
-                  helperText: _recordHint,
-                  helperMaxLines: 2,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton.tonalIcon(
-                  onPressed: () async {
-                    final path = await widget.state.ensureRecordingsDirectory();
-                    if (!mounted) return;
-                    setState(() => _recordDir.text = path);
-                  },
-                  icon: const Icon(LucideIcons.list_video),
-                  label: const Text('填入默认目录'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final path = _recordDir.text.trim();
-                    await widget.state.setRecordingsDirectory(path);
-                    _notify(path.isEmpty ? '已改用默认目录' : '录像目录：$path');
-                  },
-                  icon: const Icon(LucideIcons.check),
-                  label: const Text('保存'),
-                ),
-                if (AppState.supportsLocalScripts)
-                  TextButton.icon(
-                    onPressed: () async {
-                      final message = await openRecordingDirectory(
-                          await widget.state.ensureRecordingsDirectory());
-                      if (message != null) _notify(message);
-                    },
-                    icon: const Icon(LucideIcons.folder_open),
-                    label: const Text('打开目录'),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-      _Section(
         weight: 2,
         title: '源列表存放',
         subtitle: '「索引接入」勾出来的台会写成一份 .m3u，按普通订阅源接进来。'
@@ -687,8 +607,13 @@ class _SettingsPageState extends State<SettingsPage> {
                   TextButton.icon(
                     onPressed: () async {
                       final dir = await widget.state.playlistsDirectory();
-                      final message = await openRecordingDirectory(dir.path);
-                      if (message != null) _notify(message);
+                      if (Platform.isWindows) {
+                        await Process.run('explorer', [dir.path]);
+                      } else if (Platform.isMacOS) {
+                        await Process.run('open', [dir.path]);
+                      } else if (Platform.isLinux) {
+                        await Process.run('xdg-open', [dir.path]);
+                      }
                     },
                     icon: const Icon(LucideIcons.folder_open),
                     label: const Text('打开目录'),

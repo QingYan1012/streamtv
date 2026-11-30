@@ -1166,8 +1166,6 @@ class _PlayerPageState extends State<PlayerPage> with WindowListener {
       }
     } else if (key == LogicalKeyboardKey.keyE) {
       if (!_localVideo) _showEpg(!_epgOpen);
-    } else if (key == LogicalKeyboardKey.keyR) {
-      if (!_localVideo) unawaited(widget.state.toggleRecording());
     } else if (key == LogicalKeyboardKey.keyI) {
       _showMediaInfo(context, widget.state.playback.mediaInfo);
     } else if (key == LogicalKeyboardKey.escape) {
@@ -2049,7 +2047,6 @@ class _TopBar extends StatelessWidget {
               '${_clockAt(programme.start)} ${programme.title}',
           ].join(' · ');
     final actions = <Widget>[
-      if (!narrow) const ClockBattery(),
       // 同名合并后最常做的一件事：换到另一个源的那一路。一直摆在顶栏，
       // 不必等播放失败、也不必退回频道列表点「几路」。
       if (playing != null && playing.sourceId != 0)
@@ -2115,72 +2112,92 @@ class _TopBar extends StatelessWidget {
           tooltip: '更多播放设置',
           onPressed: onMore!,
         ),
+      if (showPlayerStatusOverlay) const PlayerBatteryPill(),
     ];
     return SafeArea(
       bottom: false,
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xD9000000),
-              Color(0x73000000),
-              Color(0x00000000),
-            ],
-            stops: [0.0, 0.55, 1.0],
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 8, 14, 16),
-          child: Row(
-            children: [
-              _HeaderIcon(
-                icon: Symbols.arrow_back_ios_new_rounded,
-                tooltip: '返回',
-                onPressed: onBack ?? () => Navigator.of(context).maybePop(),
-                size: 38,
+      child: Stack(
+        children: [
+          DecoratedBox(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0xD9000000),
+                  Color(0x73000000),
+                  Color(0x00000000),
+                ],
+                stops: [0.0, 0.55, 1.0],
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            shadows: [
-                              Shadow(color: Color(0x99000000), blurRadius: 8),
-                            ])),
-                    if (subtitle.isNotEmpty) const SizedBox(height: 2),
-                    if (subtitle.isNotEmpty)
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            color: Color(0xCCFFFFFF),
-                            fontSize: 11.5,
-                            shadows: [
-                              Shadow(color: Color(0x99000000), blurRadius: 6),
-                            ]),
-                      ),
-                  ],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 8, 14, 16),
+              child: Row(
+                children: [
+                  _HeaderIcon(
+                    icon: Symbols.arrow_back_ios_new_rounded,
+                    tooltip: '返回',
+                    onPressed:
+                        onBack ?? () => Navigator.of(context).maybePop(),
+                    size: 38,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                shadows: [
+                                  Shadow(
+                                      color: Color(0x99000000), blurRadius: 8),
+                                ])),
+                        if (subtitle.isNotEmpty) const SizedBox(height: 2),
+                        if (subtitle.isNotEmpty)
+                          Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: Color(0xCCFFFFFF),
+                                fontSize: 11.5,
+                                shadows: [
+                                  Shadow(
+                                      color: Color(0x99000000), blurRadius: 6),
+                                ]),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (actions.isNotEmpty)
+                    Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 8,
+                        children: actions),
+                ],
+              ),
+            ),
+          ),
+          if (showPlayerStatusOverlay)
+            const Positioned.fill(
+              child: IgnorePointer(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: Padding(
+                    padding: EdgeInsets.only(top: 10),
+                    child: PlayerClockPill(),
+                  ),
                 ),
               ),
-              if (actions.isNotEmpty)
-                Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 8,
-                    children: actions),
-            ],
-          ),
-        ),
+            ),
+        ],
       ),
     );
   }
@@ -2950,7 +2967,6 @@ class _BarIcon extends StatelessWidget {
     this.iconSize = 24,
     this.selected = false,
     this.focusNode,
-    this.iconColor,
   });
 
   final IconData icon;
@@ -2960,9 +2976,6 @@ class _BarIcon extends StatelessWidget {
   final double iconSize;
   final bool selected;
   final FocusNode? focusNode;
-
-  /// 个别状态色（录制中的红点等）需要覆盖默认的前景白。
-  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -2982,7 +2995,7 @@ class _BarIcon extends StatelessWidget {
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         shape: const CircleBorder(),
       ),
-      icon: Icon(icon, color: iconColor),
+      icon: Icon(icon),
     );
   }
 }
@@ -3441,34 +3454,7 @@ class _ControlBar extends StatelessWidget {
                       size: 48,
                       iconSize: 20,
                     ),
-                  if (!compact)
-                    _BarIcon(
-                      icon: _playback.isRecording
-                          ? Symbols.stop_circle_rounded
-                          : Symbols.videocam_rounded,
-                      tooltip:
-                          _playback.isRecording ? '停止录制' : '录制当前台（快捷键 R）',
-                      onPressed: _playback.channel == null
-                          ? null
-                          : () => state.toggleRecording(),
-                      size: 48,
-                      iconSize: 20,
-                      iconColor: _playback.isRecording
-                          ? const Color(0xFFFF8A80)
-                          : null,
-                    ),
-                  if (_playback.recordError != null)
-                    _BarIcon(
-                      icon: Symbols.warning_rounded,
-                      tooltip: _playback.recordError!,
-                      onPressed: () => ScaffoldMessenger.of(context)
-                          .showSnackBar(
-                              SnackBar(content: Text(_playback.recordError!))),
-                      size: 48,
-                      iconSize: 20,
-                      iconColor: const Color(0xFFFF8A80),
-                    ),
-                  // 低频动作靠右收：倍速、回看、录制之后才是「更多」和退出（成熟播放器的惯例）。
+                  // 低频动作靠右收：倍速、回看之后才是「更多」和退出。
                   if (compact)
                     _BarIcon(
                       icon: Symbols.more_horiz_rounded,
@@ -4336,32 +4322,9 @@ class _MediaChips extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(6, 2, 6, 2),
         child: inline
-            ? Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (playback.isRecording) ...[
-                    const Icon(Symbols.fiber_manual_record_rounded,
-                        size: 8, color: Color(0xFFFF8A80)),
-                    const SizedBox(width: 5),
-                    Text(_clock(playback.recordingElapsed),
-                        style: const TextStyle(
-                            fontSize: 11, color: Color(0xFFFFB4AB))),
-                    const SizedBox(width: 10),
-                  ],
-                  chips,
-                ],
-              )
+            ? chips
             : Row(
                 children: [
-                  if (playback.isRecording) ...[
-                    const Icon(Symbols.fiber_manual_record_rounded,
-                        size: 8, color: Color(0xFFFF8A80)),
-                    const SizedBox(width: 5),
-                    Text(_clock(playback.recordingElapsed),
-                        style: const TextStyle(
-                            fontSize: 11, color: Color(0xFFFFB4AB))),
-                    const SizedBox(width: 10),
-                  ],
                   Expanded(child: chips),
                 ],
               ),
@@ -4619,20 +4582,6 @@ class _MoreSheet extends StatelessWidget {  const _MoreSheet({required this.stat
                 onTap: () {
                   Navigator.of(context).pop();
                   page._showCatchupSheet(page.context);
-                },
-              ),
-            if (state.playback.channel != null)
-              ListTile(
-                leading: Icon(state.playback.isRecording
-                    ? Symbols.stop_circle_rounded
-                    : Symbols.videocam_rounded),
-                title: Text(state.playback.isRecording ? '停止录制' : '录制当前台'),
-                subtitle: state.playback.isRecording
-                    ? const Text('正在录制，点一下停止并保存')
-                    : const Text('录到录像目录，退出播放也会继续'),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  state.toggleRecording();
                 },
               ),
           ],

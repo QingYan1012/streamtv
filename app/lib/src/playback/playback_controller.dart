@@ -1,7 +1,6 @@
 /// 播放控制：把频道（可选回看时间窗）交给 libmpv，并逐流注入声明的请求头。
 ///
-/// 顺带负责两件播放的活儿：周期性从 mpv 读回媒体参数（分辨率/编码/码率），
-/// 以及一键录制当前正在播的流（另起 ffmpeg 进程抓流）。
+/// 顺带负责从 mpv 读回媒体参数（分辨率/编码/码率）与截图。
 library;
 
 import 'dart:async';
@@ -12,9 +11,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:streamtv_core/streamtv_core.dart';
 
-import 'ffmpeg_recorder.dart';
 import 'media_probe.dart';
-import 'recording_service.dart';
 
 class PlaybackController extends ChangeNotifier {
   PlaybackController() {
@@ -76,7 +73,6 @@ class PlaybackController extends ChangeNotifier {
 
   final List<StreamSubscription> _subs = [];
   Timer? _infoTimer;
-  final FfmpegRecorder _recorder = FfmpegRecorder();
 
   /// 播放进度（约每秒一次）。状态层用它节流写「上次播到哪」，界面不听这个。
   void Function(Duration position, Duration duration)? onProgress;
@@ -251,16 +247,6 @@ class PlaybackController extends ChangeNotifier {
   /// 直播「一直在缓存」时，这个数字比错误提示更早说明问题：速率掉到 0 就是上游没数据了。
   int? inputRate;
 
-  /// 正在录制的文件路径；null 表示没在录。
-  String? recordingPath;
-  String? recordError;
-  DateTime? _recordStartedAt;
-
-  bool get isRecording => recordingPath != null;
-  Duration get recordingElapsed => _recordStartedAt == null
-      ? Duration.zero
-      : DateTime.now().difference(_recordStartedAt!);
-
   bool get isBuffering => player.state.buffering;
   bool get isPlaying => player.state.playing;
   Duration get position => player.state.position;
@@ -395,7 +381,6 @@ class PlaybackController extends ChangeNotifier {
     mediaInfo = const MediaInfo();
     inputRate = null;
     _infoTimer?.cancel();
-    if (isRecording) await stopRecording();
     await player.stop();
     notifyListeners();
   }
@@ -461,8 +446,16 @@ class PlaybackController extends ChangeNotifier {
         return null;
       }
       Directory(directory).createSync(recursive: true);
-      final path =
-          '$directory${Platform.pathSeparator}${recordingStampName(target.name, '.png')}';
+      final stamp = DateTime.now()
+          .toIso8601String()
+          .replaceAll(':', '-')
+          .split('.')
+          .first;
+      final safeName = target.name
+          .replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '_')
+          .trim();
+      final prefix = safeName.isEmpty ? 'streamtv' : safeName;
+      final path = '$directory${Platform.pathSeparator}$prefix-$stamp.png';
       await File(path).writeAsBytes(bytes, flush: true);
       notifyListeners();
       return path;
@@ -473,65 +466,7 @@ class PlaybackController extends ChangeNotifier {
     }
   }
 
-  // ---- 录制 ----
-
-  /// 录当前正在播的这路流，返回文件路径；失败时 [recordError] 带原因。
-  ///
-  /// 走独立的 ffmpeg 进程（见 ffmpeg_recorder.dart 里为什么不用 mpv 的 stream-record）。
-  Future<String?> startRecording(String directory, {String? label}) async {
-    if (isRecording) return recordingPath;
-    final target = channel;
-    if (target == null) {
-      recordError = '没有正在播放的频道';
-      notifyListeners();
-      return null;
-    }
-    if (kIsWeb ||
-        (!Platform.isWindows && !Platform.isLinux && !Platform.isMacOS)) {
-      recordError = '录制要靠本机 ffmpeg 抓流，手机端和网页版没有这个进程';
-      notifyListeners();
-      return null;
-    }
-    final path = recordingPathFor(directory, label ?? target.name);
-    try {
-      Directory(directory).createSync(recursive: true);
-      await _recorder.start(
-        url: playingUrl ?? target.url,
-        target: path,
-        headers: headers,
-        onExit: (code, reason) {
-          recordingPath = null;
-          _recordStartedAt = null;
-          // 退出码 0 是点播/短片自己放完了，算录完，不用报故障；非 0 才是中断。
-          recordError = code == 0 ? null : '录制中断：$reason';
-          notifyListeners();
-        },
-      );
-      recordingPath = path;
-      _recordStartedAt = DateTime.now();
-      recordError = null;
-    } on RecordingFailure catch (e) {
-      recordError = e.message;
-      recordingPath = null;
-      _recordStartedAt = null;
-    } on Object catch (e) {
-      recordError = '录制启动失败：$e';
-      recordingPath = null;
-      _recordStartedAt = null;
-    }
-    notifyListeners();
-    return recordingPath;
-  }
-
-  Future<void> stopRecording() async {
-    if (!isRecording) return;
-    recordingPath = null;
-    _recordStartedAt = null;
-    notifyListeners();
-    await _recorder.stop();
-  }
-
-  /// 现在真正在播的地址：开着回看时是回看拼出来的那个 URL，录制与复制地址都用这一个。
+  /// 现在真正在播的地址：开着回看时是回看拼出来的那个 URL，复制地址用这一个。
   Uri? get playingUrl {
     final target = channel;
     if (target == null) return null;
@@ -548,7 +483,6 @@ class PlaybackController extends ChangeNotifier {
     _infoTimer?.cancel();
     _reconnectTimer?.cancel();
     _stallTimer?.cancel();
-    unawaited(_recorder.stop());
     for (final sub in _subs) {
       sub.cancel();
     }

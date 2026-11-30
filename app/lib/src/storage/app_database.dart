@@ -9,8 +9,6 @@ import 'dart:convert';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:streamtv_core/streamtv_core.dart';
 
-import 'record_plan.dart';
-
 class SourceRecord {
   SourceRecord({
     required this.id,
@@ -1369,91 +1367,6 @@ class AppDatabase {
       ],
     );
   }
-
-  // ---- 定时录制排期 ----
-
-  /// 落一条排期并读回（主键由自增填回来，界面拿到的就是库里那一行）。
-  Future<RecordPlan> insertRecordPlan(RecordPlan plan) async {
-    final start = plan.start.microsecondsSinceEpoch;
-    _db.execute(
-      '''
-      INSERT INTO record_plans(channel_ref, channel_name, url, programme_title,
-        start_us, stop_us, status, output, error, started_at, created_at, updated_at)
-      VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-      ''',
-      [
-        plan.channelRef,
-        plan.channelName,
-        plan.url,
-        plan.programmeTitle,
-        start,
-        plan.stop.microsecondsSinceEpoch,
-        plan.status.name,
-        plan.output,
-        plan.error,
-        plan.startedAt?.microsecondsSinceEpoch,
-        DateTime.now().microsecondsSinceEpoch,
-        null,
-      ],
-    );
-    final rows = _db.select(
-      'SELECT * FROM record_plans WHERE channel_ref = ? AND start_us = ?;',
-      [plan.channelRef, start],
-    );
-    return _rowToPlan(rows.first);
-  }
-
-  /// 全部排期，按开始时刻排；已定胜负的也带回来，界面要显示「上次这条没录成」。
-  Future<List<RecordPlan>> recordPlans() async {
-    final rows =
-        _db.select('SELECT * FROM record_plans ORDER BY start_us, id;');
-    return rows.map(_rowToPlan).toList(growable: false);
-  }
-
-  Future<void> updateRecordPlan(RecordPlan plan) async {
-    _db.execute(
-      'UPDATE record_plans SET status = ?, output = ?, error = ?, started_at = ?, updated_at = ? WHERE id = ?;',
-      [
-        plan.status.name,
-        plan.output,
-        plan.error,
-        plan.startedAt?.microsecondsSinceEpoch,
-        DateTime.now().microsecondsSinceEpoch,
-        plan.id,
-      ],
-    );
-  }
-
-  Future<void> deleteRecordPlan(int id) async {
-    _db.execute('DELETE FROM record_plans WHERE id = ?;', [id]);
-  }
-
-  static RecordPlanStatus _planStatus(String raw) {
-    for (final value in RecordPlanStatus.values) {
-      if (value.name == raw) return value;
-    }
-    // 认不出的状态别当「还在等」：宁可标成失败让人看得见，也不要闷声不录。
-    return RecordPlanStatus.failed;
-  }
-
-  static DateTime? _planTime(int? raw) =>
-      raw == null ? null : DateTime.fromMicrosecondsSinceEpoch(raw);
-
-  RecordPlan _rowToPlan(Row row) => RecordPlan(
-        id: row['id'] as int,
-        channelRef: row['channel_ref'] as String,
-        channelName: row['channel_name'] as String,
-        url: row['url'] as String,
-        programmeTitle: row['programme_title'] as String,
-        start: DateTime.fromMicrosecondsSinceEpoch(row['start_us'] as int),
-        stop: DateTime.fromMicrosecondsSinceEpoch(row['stop_us'] as int),
-        status: _planStatus(row['status'] as String),
-        output: row['output'] as String?,
-        error: row['error'] as String?,
-        startedAt: _planTime(row['started_at'] as int?),
-        createdAt: _planTime(row['created_at'] as int?),
-        updatedAt: _planTime(row['updated_at'] as int?),
-      );
 
   ScriptServiceRecord _rowToService(Row row) => ScriptServiceRecord(
         id: row['id'] as int,

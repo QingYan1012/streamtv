@@ -1,6 +1,5 @@
 // 节目单页：先选台，再看该台某一天的节目条。
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
@@ -23,10 +22,6 @@ class _GuidePageState extends State<GuidePage> {
   String? _channelId;
   var _dayOffset = 0;
 
-  /// 取证用：`STREAMTV_UI_GUIDE_ACTION=schedule` 让页面自己点开第一档还能录的节目，
-  /// 静态截图才拍得到排期确认框里那几行条件。只在指向这个值时才动。
-  var _autoScheduled = false;
-
   AppState get state => widget.state;
 
   /// 只列有 EPG 的台；同一 tvg-id 可能在多个源里出现，取第一个。
@@ -47,93 +42,6 @@ class _GuidePageState extends State<GuidePage> {
         at: catchable ? CatchupWindow(programme.start, programme.stop) : null);
     if (!mounted) return;
     await openPlayer(context, state);
-  }
-
-  void _notify(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  /// 已排到这条节目上的排期；没排过返回 null。同一台同一开始时刻只可能有一条。
-  RecordPlan? _planFor(StoredChannel stored, Programme programme) {
-    for (final plan in state.schedules.plans) {
-      if (plan.channelRef == stored.urlKey && plan.start == programme.start) {
-        return plan;
-      }
-    }
-    return null;
-  }
-
-  /// 定时录制这一条节目。没排过先弹一张确认条把条件说清楚（应用得开着、录哪一段、
-  /// 落到哪个目录）；已经排过的再点就是问要不要取消。
-  Future<void> _scheduleTap(StoredChannel stored, Programme programme) async {
-    final planned = _planFor(stored, programme);
-    final cancelOnly = planned != null;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(cancelOnly ? '已排期录制' : '定时录制'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${stored.channel.name} · ${programme.title}'),
-            const SizedBox(height: 6),
-            Text(cancelOnly
-                ? '${_hhmm(planned.start)}–${_hhmm(planned.stop)} · '
-                    '${planned.status.label}'
-                : '${_hhmm(programme.start)}–${_hhmm(programme.stop)}，'
-                    '到点自动起录，结束后多留一会儿再收。'),
-            const SizedBox(height: 8),
-            Text(
-              '录制用本机 ffmpeg，应用要保持开着；到点没开就只记一条「错过」。'
-              '录出来的文件进「录像」页。',
-              style: Theme.of(dialogContext).textTheme.bodySmall,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: Text(cancelOnly ? '留着' : '取消')),
-          FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: Text(cancelOnly ? '取消排期' : '排期')),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    if (cancelOnly) {
-      await state.cancelRecordPlan(planned.id);
-      _notify('已取消排期：${programme.title}');
-      return;
-    }
-    final reason = await state.scheduleProgramme(stored, programme);
-    _notify(
-        reason ?? '已排期：${stored.channel.name} ${_hhmm(programme.start)} 起录');
-  }
-
-  /// 取证用：拍排期确认框时替用户点第一档还没结束的节目，走的是真按钮同一条路径。
-  void _maybeAutoSchedule(StoredChannel stored, List<Programme> programmes) {
-    if (_autoScheduled ||
-        (Platform.environment['STREAMTV_UI_GUIDE_ACTION'] ?? '').trim() !=
-            'schedule') {
-      return;
-    }
-    _autoScheduled = true;
-    final now = DateTime.now();
-    Programme? target;
-    for (final programme in programmes) {
-      if (!programme.stop.isBefore(now)) {
-        target = programme;
-        break;
-      }
-    }
-    if (target == null) return;
-    unawaited(Future<void>.delayed(const Duration(milliseconds: 1800), () {
-      if (mounted) unawaited(_scheduleTap(stored, target!));
-    }));
   }
 
   Future<void> _pickChannel(Map<String, StoredChannel> channels) async {
@@ -181,7 +89,6 @@ class _GuidePageState extends State<GuidePage> {
         final day = _dayOf(_dayOffset);
         final programmes =
             state.guide(selected, day, day.add(const Duration(days: 1)));
-        _maybeAutoSchedule(stored, programmes);
         final isWide = MediaQuery.sizeOf(context).width >= 900;
 
         final list = Column(
@@ -199,8 +106,6 @@ class _GuidePageState extends State<GuidePage> {
                 programmes: programmes,
                 now: DateTime.now(),
                 onPlayAt: _playAt,
-                onSchedule: _scheduleTap,
-                planFor: _planFor,
               ),
             ),
           ],
@@ -506,8 +411,6 @@ class _ProgrammeList extends StatefulWidget {
     required this.programmes,
     required this.now,
     required this.onPlayAt,
-    required this.onSchedule,
-    required this.planFor,
   });
 
   final AppState state;
@@ -515,10 +418,6 @@ class _ProgrammeList extends StatefulWidget {
   final List<Programme> programmes;
   final DateTime now;
   final void Function(StoredChannel stored, Programme programme) onPlayAt;
-  final void Function(StoredChannel stored, Programme programme) onSchedule;
-
-  /// 这条节目当前的排期（没有则 null）。整页跟着 AppState 重建，排上了图标立刻变。
-  final RecordPlan? Function(StoredChannel stored, Programme programme) planFor;
 
   @override
   State<_ProgrammeList> createState() => _ProgrammeListState();
@@ -588,7 +487,6 @@ class _ProgrammeListState extends State<_ProgrammeList> {
   double _extent(Programme programme, DateTime now) {
     var height = 58.0;
     if (programme.description?.trim().isNotEmpty == true) height += 20;
-    if (widget.planFor(widget.stored, programme) != null) height += 18;
     if (programme.covers(now)) height += 10;
     return height;
   }
@@ -599,9 +497,7 @@ class _ProgrammeListState extends State<_ProgrammeList> {
     final stored = widget.stored;
     final now = widget.now;
     final state = widget.state;
-    final planFor = widget.planFor;
     final onPlayAt = widget.onPlayAt;
-    final onSchedule = widget.onSchedule;
     if (programmes.isEmpty) {
       return Center(
         child: Text('${stored.channel.name} 当天没有节目数据',
@@ -619,9 +515,6 @@ class _ProgrammeListState extends State<_ProgrammeList> {
         final past = programme.stop.isBefore(now);
         final catchable = past &&
             state.catchupOptions(stored).any((p) => p.start == programme.start);
-        // 只有还没结束的节目能录；正在播的录剩下那一段，未来的整段录。
-        final recordable = !past;
-        final plan = planFor(stored, programme);
         final theme = Theme.of(context);
         final liveBadge = Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -649,7 +542,7 @@ class _ProgrammeListState extends State<_ProgrammeList> {
               // 挤成两行；把徽标挪到副标题，并省掉和徽标重复的状态图标。
               final narrow = constraints.maxWidth < 300;
               return ListTile(
-                enabled: live || catchable || recordable,
+                enabled: live || catchable,
                 leading: _TimeBadge(
                     start: programme.start, stop: programme.stop, live: live),
                 title: narrow
@@ -684,14 +577,10 @@ class _ProgrammeListState extends State<_ProgrammeList> {
                               value: _progress(programme, now), minHeight: 4),
                         ),
                       ),
-                    if (plan != null) _PlanLine(plan: plan),
                   ],
                 ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (!narrow || !live)
-                      Icon(
+                trailing: (!narrow || !live)
+                    ? Icon(
                         live
                             ? LucideIcons.circle_play
                             : (catchable
@@ -700,30 +589,11 @@ class _ProgrammeListState extends State<_ProgrammeList> {
                         color: live || catchable
                             ? theme.colorScheme.primary
                             : theme.colorScheme.outline,
-                      ),
-                    if (recordable)
-                      IconButton(
-                        visualDensity: narrow ? VisualDensity.compact : null,
-                        tooltip: plan == null
-                            ? '定时录制这一段'
-                            : '已排期：${plan.status.label}，点这里查看或取消',
-                        onPressed: () => onSchedule(stored, programme),
-                        icon: Icon(
-                            plan == null
-                                ? LucideIcons.calendar_clock
-                                : LucideIcons.circle_check,
-                            // 未排期时是「点这里去排」的可操作图标，用正文次级色；
-                            // outline 在明亮基调里几乎和卡片底同色，像被禁用了。
-                            color: plan == null
-                                ? theme.colorScheme.onSurfaceVariant
-                                : theme.colorScheme.primary),
-                      ),
-                  ],
-                ),
-                // 未来的节目点整行也是排期：那会儿既不能播也没有回看。
+                      )
+                    : null,
                 onTap: live || catchable
                     ? () => onPlayAt(stored, programme)
-                    : (recordable ? () => onSchedule(stored, programme) : null),
+                    : null,
               );
             },
           ),
@@ -736,56 +606,6 @@ class _ProgrammeListState extends State<_ProgrammeList> {
     final total = programme.stop.difference(programme.start).inSeconds;
     if (total <= 0) return null;
     return now.difference(programme.start).inSeconds.clamp(0, total) / total;
-  }
-}
-
-/// 排期状态那一行：待录给倒计时，其余给结论；失败与错过把原因一并写出来。
-class _PlanLine extends StatelessWidget {
-  const _PlanLine({required this.plan});
-
-  final RecordPlan plan;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final text = switch (plan.status) {
-      RecordPlanStatus.waiting =>
-        '已排期 · ${_hhmm(plan.start)} 起录，还有 ${_left(plan.triggerAt)}',
-      RecordPlanStatus.running =>
-        '正在录 · ${_hhmm(plan.start)} 起，多录到 ${_hhmm(plan.deadline)}',
-      RecordPlanStatus.done => '已录完 · ${_baseName(plan.output)}',
-      RecordPlanStatus.failed => '录制失败 · ${plan.error ?? '没有留下原因'}',
-      RecordPlanStatus.skipped => '错过 · ${plan.error ?? '到点时应用没在跑'}',
-    };
-    final tint = switch (plan.status) {
-      RecordPlanStatus.failed ||
-      RecordPlanStatus.skipped =>
-        theme.colorScheme.error,
-      _ => theme.colorScheme.primary,
-    };
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Text(text,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodySmall?.copyWith(color: tint)),
-    );
-  }
-
-  /// 「还有 1 小时 3 分」；已经到点的说「马上」，别显示负数。
-  static String _left(DateTime at) {
-    final seconds = at.difference(DateTime.now()).inSeconds;
-    if (seconds <= 0) return '马上';
-    if (seconds < 60) return '$seconds 秒';
-    final minutes = seconds ~/ 60;
-    if (minutes < 60) return '$minutes 分';
-    return '${minutes ~/ 60} 小时 ${minutes % 60} 分';
-  }
-
-  static String _baseName(String? path) {
-    if (path == null) return '没有文件记录';
-    final index = path.lastIndexOf(Platform.pathSeparator);
-    return index < 0 ? path : path.substring(index + 1);
   }
 }
 

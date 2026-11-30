@@ -15,12 +15,9 @@ import 'channel_merge.dart';
 import 'pin_lock.dart';
 import 'playback/playback_controller.dart';
 import 'playback/preview_service.dart';
-import 'playback/record_scheduler.dart';
-import 'playback/recording_service.dart';
 import 'scripts/service_manager.dart';
 import 'source_store.dart';
 import 'storage/app_database.dart';
-import 'storage/record_plan.dart';
 import 'system/startup.dart';
 
 // UI 侧只用 AppState 一个入口，存储记录类型从这里转出。
@@ -32,7 +29,6 @@ export 'storage/app_database.dart'
         SourceHealth,
         SourceRecord,
         StoredChannel;
-export 'storage/record_plan.dart';
 
 class AppState extends ChangeNotifier {
   AppState({
@@ -41,17 +37,15 @@ class AppState extends ChangeNotifier {
     required this.loader,
     required this.previews,
   }) {
-    // 预览取帧时顺手探到的媒体参数：先更新内存再落库，列表行立刻能显示。
+    // 预览取帧时顺手探到的媒体参数：原地更新内存再落库，避免每次复制整张表引发卡顿。
     previews.onMediaInfo = (url, info) {
-      mediaInfo = {url: info, ...mediaInfo};
+      _mediaInfoMap[url] = info;
       unawaited(db.saveMediaInfo(url, info));
-      notifyListeners();
+      _scheduleMediaNotify();
     };
     playback.addListener(_persistPlayedMediaInfo);
     playback.addListener(_trackPlaybackFallback);
     playback.onProgress = _onPlaybackProgress;
-    // 排期自己会变（到点起录、到点收工），变化要顺着 AppState 通知到各页。
-    schedules.addListener(notifyListeners);
   }
 
   final AppDatabase db;
@@ -68,10 +62,6 @@ class AppState extends ChangeNotifier {
   /// 常驻本地脚本服务：登记落库，运行态由它自己管。
   late final ServiceManager services =
       ServiceManager(db: db, addSource: addSource);
-
-  /// 定时录制：排期落库，到点自己起一路 ffmpeg（见 record_scheduler.dart）。
-  late final RecordScheduler schedules = RecordScheduler(
-      db: db, directory: ensureRecordingsDirectory, resolve: _planTarget);
 
   /// 本地脚本订阅要靠本机解释器，手机上没有 Python/PHP 运行时。
   static bool get supportsLocalScripts =>
@@ -125,7 +115,21 @@ class AppState extends ChangeNotifier {
   EpgIndex epg = EpgIndex();
 
   /// 频道 URL → 探测到的媒体参数；预览取帧和播放时都会补进来。
-  Map<String, MediaInfo> mediaInfo = const {};
+  final Map<String, MediaInfo> _mediaInfoMap = {};
+  Map<String, MediaInfo> get mediaInfo => _mediaInfoMap;
+  set mediaInfo(Map<String, MediaInfo> value) {
+    _mediaInfoMap
+      ..clear()
+      ..addAll(value);
+  }
+
+  Timer? _mediaNotifyTimer;
+  void _scheduleMediaNotify() {
+    if (_mediaNotifyTimer?.isActive ?? false) return;
+    _mediaNotifyTimer = Timer(const Duration(milliseconds: 250), () {
+      notifyListeners();
+    });
+  }
 
   String? group;
 
@@ -450,34 +454,14 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 录像目录；未设置时落到系统「视频/StreamTV」（见 recording_service）。
-  String recordingsDirectory = '';
-
-  static const _recordingsKey = 'recordings_dir';
-
-  Future<String> ensureRecordingsDirectory() async {
-    if (recordingsDirectory.isNotEmpty) return recordingsDirectory;
-    return recordingsDirectory = await defaultRecordingDirectory();
-  }
-
-  /// 截图放在录像目录下的「截图」子目录：录像列表按扩展名筛文件，图片混进去也列不出来，
-  /// 但两处都在同一个用户可改的根目录里，设置里只需认一个路径。
-  static const _screenshotSubdir = '截图';
+  static const _screenshotSubdir = 'screenshots';
 
   Future<String?> takeScreenshot() async {
-    final root = await ensureRecordingsDirectory();
-    final path = await playback
-        .screenshot('$root${Platform.pathSeparator}$_screenshotSubdir');
+    final dir = '${dataDirectory.path}${Platform.pathSeparator}$_screenshotSubdir';
+    final path = await playback.screenshot(dir);
     if (path == null) error = playback.screenshotError;
     notifyListeners();
     return path;
-  }
-
-  Future<void> setRecordingsDirectory(String path) async {
-    final text = path.trim();
-    recordingsDirectory = text;
-    await db.setMeta(_recordingsKey, text);
-    notifyListeners();
   }
 
   /// 播放页探到的参数比预览更准（真解了整条流），摘要变了才写库，避免每两秒一次磁盘写。
@@ -490,7 +474,7 @@ class AppState extends ChangeNotifier {
     final signature = '${stored.urlKey}|${info.summary}';
     if (signature == _lastPersistedInfo) return;
     _lastPersistedInfo = signature;
-    mediaInfo = {stored.urlKey: info, ...mediaInfo};
+    _mediaInfoMap[stored.urlKey] = info;
     unawaited(db.saveMediaInfo(stored.urlKey, info));
   }
 
@@ -514,8 +498,6 @@ class AppState extends ChangeNotifier {
     await _loadHistory();
     await services.load();
     if (supportsLocalScripts) await services.startAutoRuns();
-    // 排期要在界面起来之前接上心跳：晚起一分钟就可能错过一档节目。
-    await schedules.load();
     // 注册表查询别挡在启动路径上，值到了再刷新开关。
     unawaited(refreshLaunchAtStartup());
     // 开机巡检：脚本源停没停、订阅地址还取不取到频道，用户不该靠挨个点才知道。
@@ -584,7 +566,6 @@ class AppState extends ChangeNotifier {
     // 空串是「跟随系统」写回去的样子；不在色板里的旧值直接忽略。
     final accent = await db.meta(_accentSeedKey);
     if (accent != null && accentSeeds.contains(accent)) accentSeed = accent;
-    recordingsDirectory = await db.meta(_recordingsKey) ?? '';
     sourcesDirectory = (await db.meta(_sourcesDirectoryKey) ?? '').trim();
     appLockEnabled = (await db.meta(_appLockEnabledKey)) == '1';
     _appLockSalt = (await db.meta(_appLockSaltKey) ?? '').trim();
@@ -1826,22 +1807,19 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  /// 台名归一化后在其他启用源里找同名台。播放失败时给的候选、频道页「改用其他源的地址」
-  /// 给的都是这一份判断，两处不能一个宽松一个严格。
+  /// 台名归一化后在其他启用源或同源备用路线里找同名台。
   Future<List<StoredChannel>> nameMatches(StoredChannel current) async {
     final key = _nameKey(current.channel.name);
     if (key.isEmpty) return const [];
+    final all = channels.isNotEmpty ? channels : await db.channels();
     final enabled = {
       for (final source in sources)
         if (source.enabled) source.id
     };
-    // 全量读一遍再在 Dart 侧筛：台名归一化（大小写、空格、连字符）SQL 里做不出来，
-    // 而且几百台的量级不值得为它建索引。
-    final all = await db.channels();
     final now = current.playable.url.toString();
     return [
       for (final item in all)
-        if (item.sourceId != current.sourceId &&
+        if (item.urlKey != current.urlKey &&
             enabled.contains(item.sourceId) &&
             _nameKey(item.channel.name) == key &&
             item.playable.url.toString() != now)
@@ -1851,15 +1829,14 @@ class AppState extends ChangeNotifier {
 
   // ---- 播放失败的备案 ----
 
-  /// 其他源里的同名台：一路地址打不开时，给界面当「换个源试试」的候选。
-  /// 桌面端只有一套 libmpv，换不了内核，能换的就是同一台的其他来源。
+  /// 其他源或同源备用路线里的同名台：一路重连超过 3 次仍打不开时自动切换。
   List<StoredChannel> alternates = const [];
   String? _alternatesFor;
   int _autoFallbackAttempts = 0;
   final Set<String> _triedFallbackUrls = {};
-  static const _maxAutoFallbacks = 2;
+  static const _maxAutoFallbacks = 6;
 
-  /// 重连用完仍是错 → 去找同名台；错误一消失就清空，免得界面留着过期候选。
+  /// 重连用完仍是错 → 自动找同名备用台并切换；持续出画面 5 秒以上才清零回退计数。
   void _trackPlaybackFallback() {
     previews.setPaused(playback.channel != null && playback.isPlaying);
     final current = playing;
@@ -1868,7 +1845,10 @@ class AppState extends ChangeNotifier {
         alternates = const [];
         _alternatesFor = null;
       }
-      if (current != null && playback.isPlaying && !playback.isReconnecting) {
+      if (current != null &&
+          playback.isPlaying &&
+          !playback.isReconnecting &&
+          playback.position >= const Duration(seconds: 5)) {
         _autoFallbackAttempts = 0;
         _triedFallbackUrls.clear();
       }
@@ -1901,10 +1881,10 @@ class AppState extends ChangeNotifier {
     });
     alternates = raw;
     notifyListeners();
-    // 重连三次仍打不开：自动换到下一路未试过的同名源（最多连续自动切 2 次）。
+    // 重连超过 3 次仍打不开：自动切换到下一路未试过的同名源。
     if (playback.reconnectExhausted &&
         _autoFallbackAttempts < _maxAutoFallbacks &&
-        alternates.length > 1) {
+        alternates.isNotEmpty) {
       final next = alternates.cast<StoredChannel?>().firstWhere(
             (route) =>
                 route != null && !_triedFallbackUrls.contains(route.urlKey),
@@ -2163,56 +2143,6 @@ class AppState extends ChangeNotifier {
     await play(stored);
   }
 
-  // ---- 录制 ----
-
-  /// 一键录当前台：没在录就开始，正在录就停止。返回开始录制后的文件路径。
-  Future<String?> toggleRecording() async {
-    if (playback.isRecording) {
-      await playback.stopRecording();
-      notifyListeners();
-      return null;
-    }
-    final directory = await ensureRecordingsDirectory();
-    await playback.startRecording(directory);
-    notifyListeners();
-    return playback.recordingPath;
-  }
-
-  Future<List<RecordingFile>> recordings() async =>
-      listRecordings(await ensureRecordingsDirectory());
-
-  /// 排一条定时录制：返回 null 表示排上了，否则是没排上的原因，界面原样显示。
-  ///
-  /// 录的是这一台在 [programme] 那段时间里的直播流，进程走 ffmpeg，跟播放页那条互不影响。
-  Future<String?> scheduleProgramme(
-      StoredChannel stored, Programme programme) async {
-    if (!supportsLocalScripts) {
-      return '定时录制要靠本机 ffmpeg 抓流，手机端和网页版没有这个进程。';
-    }
-    final saved = await schedules.schedule(stored, programme);
-    return saved == null ? schedules.scheduleError : null;
-  }
-
-  Future<void> cancelRecordPlan(int id) => schedules.cancel(id);
-
-  bool isProgrammeScheduled(StoredChannel stored, Programme programme) =>
-      schedules.isScheduled(stored.urlKey, programme.start);
-
-  /// 到点该抓哪一路：先按排期记的原地址找回这一台，用它现在的地址（含手动改过的那一路）
-  /// 和生效请求头——排完期到起录之间可能隔了好几小时，中间订阅会刷新、坏地址会被改好。
-  /// 订阅里已经找不到这一台，才退回排期当时存下的那条地址。
-  RecordTarget _planTarget(RecordPlan plan) {
-    for (final stored in channels) {
-      if (stored.urlKey == plan.channelRef) {
-        return RecordTarget(stored.playable.url, headersFor(stored));
-      }
-    }
-    return RecordTarget(Uri.parse(plan.url), globalHeaders);
-  }
-
-  /// 关窗口前收尾正在录的排期：ffmpeg 停在半路，文件就是一段没法索引的裸流。
-  Future<void> stopRunningRecordings() => schedules.stopRunning();
-
   // ---- 配置备份与迁移 ----
 
   /// 组一份配置备份：只取「用户配出来的东西」。
@@ -2432,14 +2362,13 @@ class AppState extends ChangeNotifier {
   }
 
   /// 关窗口前调用：把应用自己拉起来的脚本服务停干净，它们占着本机端口。
-  /// 另一件收尾的事在录制那节，见 [stopRunningRecordings]。
   Future<void> stopScriptServices() => services.stopAll();
 
   @override
   void dispose() {
     _autoRefreshTimer?.cancel();
     _searchDebounce?.cancel();
-    schedules.dispose();
+    _mediaNotifyTimer?.cancel();
     services.dispose();
     playback.dispose();
     previews.dispose();

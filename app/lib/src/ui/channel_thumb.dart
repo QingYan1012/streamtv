@@ -98,6 +98,8 @@ class _ChannelThumbState extends State<ChannelThumb> {
               else if (hasLogo)
                 CachedNetworkImage(
                     imageUrl: logo,
+                    memCacheWidth: 128,
+                    memCacheHeight: 128,
                     fit: BoxFit.contain,
                     errorWidget: (_, __, ___) => const SizedBox.shrink())
               else
@@ -123,6 +125,8 @@ class _ChannelThumbState extends State<ChannelThumb> {
                           padding: const EdgeInsets.all(2),
                           child: CachedNetworkImage(
                               imageUrl: logo,
+                              memCacheWidth: 128,
+                              memCacheHeight: 128,
                               fit: BoxFit.contain,
                               errorWidget: (_, __, ___) =>
                                   const SizedBox.shrink()),

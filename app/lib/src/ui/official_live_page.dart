@@ -2367,9 +2367,11 @@ class _OfficialTopBar extends StatelessWidget {
                 stops: [0.0, 0.55, 1.0],
               ),
             ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 14, 16),
-              child: Row(
+            child: Stack(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 14, 16),
+                  child: Row(
                 children: [
                   _GlassIconButton(
                     icon: Symbols.arrow_back_ios_new_rounded,
@@ -2444,8 +2446,8 @@ class _OfficialTopBar extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (!narrow) ...[
-                    const ClockBattery(),
+                  if (showPlayerStatusOverlay) ...[
+                    const PlayerBatteryPill(),
                     const SizedBox(width: 8),
                   ],
                   if (canFavorite) ...[
@@ -2496,7 +2498,21 @@ class _OfficialTopBar extends StatelessWidget {
                 ],
               ),
             ),
-          ),
+            if (showPlayerStatusOverlay)
+              const Positioned.fill(
+                child: IgnorePointer(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: Padding(
+                      padding: EdgeInsets.only(top: 10),
+                      child: PlayerClockPill(),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
           if (loading)
             LinearProgressIndicator(
               value: progress <= 0 ? null : progress,
