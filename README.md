@@ -8,17 +8,17 @@
 > - 本项目代码基于 **MIT License** 完全开源。
 >
 > 配套的 7×24h 自动扫描聚合源仓库见：**[QingYan1012/streamtv-sources](https://github.com/QingYan1012/streamtv-sources)**
-> - 正常频道总表（国内推荐）：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/live.m3u`
-> - 正常频道总表（国内备用）：`https://fastly.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/live.m3u`
-> - 国内汇整源（国内推荐）：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn.m3u`
-> - 国内央视频道：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_cctv.m3u`
-> - 国内地方电视：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_local.m3u`
-> - 国内三方源：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_third.m3u`
-> - 英语频道（GitHub）：`https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/playlists/en.m3u`
-> - 日语频道（GitHub）：`https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/playlists/ja.m3u`
-> - 韩语频道（GitHub）：`https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/playlists/ko.m3u`
-> - 多语种频道（GitHub）：`https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/playlists/multi.m3u`
-> - 18+ 独立源（国内推荐，按需订阅）：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/adult.m3u`
+> - 🌐 正常频道总表（国内推荐）：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/live.m3u`
+> - 🌐 正常频道总表（国内备用）：`https://fastly.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/live.m3u`
+> - 🇨🇳 国内汇整源（国内推荐）：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn.m3u`
+> - 🇨🇳 国内央视频道：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_cctv.m3u`
+> - 🇨🇳 国内地方电视：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_local.m3u`
+> - 🇨🇳 国内三方源：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/playlists/cn_third.m3u`
+> - 🇺🇸 英语频道（GitHub）：`https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/playlists/en.m3u`
+> - 🇯🇵 日语频道（GitHub）：`https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/playlists/ja.m3u`
+> - 🇰🇷 韩语频道（GitHub）：`https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/playlists/ko.m3u`
+> - 🌐 多语种频道（GitHub）：`https://raw.githubusercontent.com/QingYan1012/streamtv-sources/main/playlists/multi.m3u`
+> - 🔞 18+ 独立源（国内推荐，按需订阅）：`https://gcore.jsdelivr.net/gh/QingYan1012/streamtv-sources@main/adult.m3u`
 
 ---
 
