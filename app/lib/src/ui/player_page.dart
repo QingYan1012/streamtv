@@ -6,7 +6,6 @@
 // 控制条不做成贴边的条，而是 2027 的悬浮药丸岛：离底 24px、背景模糊、圆角拉满，鼠标静止 2.5 秒整块往下滑出画面。
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' show FontFeature, ImageFilter;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -2377,61 +2376,6 @@ class _ErrorCard extends StatelessWidget {
 }
 
 /// 浮在画面底部的控制岛：圆角悬浮磨砂玻璃、1px 高光描边，脱离底边留白。
-///
-/// 画面内容不可控，这一条永远用一套深色玻璃配白字，不跟应用主题的明暗走。
-class _Island extends StatelessWidget {
-  const _Island({required this.child, this.compact = false});
-
-  final Widget child;
-
-  /// 窄屏按钮行更挤，左右内边距收一档，省下的宽度留给最右边的退出键。
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(compact ? 14 : 18);
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-            compact ? 10 : 18, 0, compact ? 10 : 18, compact ? 10 : 16),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x80000000),
-                blurRadius: 28,
-                spreadRadius: -4,
-                offset: Offset(0, 8),
-              ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: radius,
-            child: BackdropFilter(
-              filter: ImageFilter.blur(
-                  sigmaX: Fluent.barBlur, sigmaY: Fluent.barBlur),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: const Color(0xB811141B),
-                  borderRadius: radius,
-                  border: Border.all(color: const Color(0x26FFFFFF)),
-                ),
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                      compact ? 12 : 18, 10, compact ? 12 : 18, 10),
-                  child: child,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// 画面左右缘那一竖排按钮的直径，圆底与圆形图标按钮要一样大才排得齐。
 const double _railButtonSize = 38;
 
@@ -3309,31 +3253,45 @@ class _ControlBar extends StatelessWidget {
       epgOpen: page._epgOpen,
       channelsOpen: page._channelsOpen,
     );
-    return SafeArea(
-      top: false,
-      child: AnimatedPadding(
-        duration: Fluent.normal,
-        curve: Fluent.decelerate,
-        // 左右仍给抽屉让位，底部离开画面边缘一截，做成悬浮而不是贴边的条。
-        padding: EdgeInsets.fromLTRB(
-            12 + inset.left, 0, 12 + inset.right, Fluent.pillGap),
-        child: _Island(
-          compact: compact,
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(0x00000000),
+            Color(0x73000000),
+            Color(0xDE000000),
+          ],
+          stops: [0.0, 0.42, 1.0],
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: AnimatedPadding(
+          duration: Fluent.normal,
+          curve: Fluent.decelerate,
+          padding: EdgeInsets.fromLTRB(
+              18 + inset.left, 20, 18 + inset.right, 10),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 节目条已撤掉：当前节目在顶栏副标题，完整节目单走左侧抽屉，
-              // 与央视频官方页保持同一套入口。宽屏把媒体信息融进按钮行，
-              // 底栏从两行收到一行；手机竖屏放不下，仍保持 chips 一行。
-              if (compact)
-                _MediaChips(playback: _playback, page: page),
+              // 媒体信息药丸排（4K · HEVC · aac · Mbps · fps）放在进度条左上方，对齐参考图一。
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: _MediaChips(playback: _playback, page: page),
+                ),
+              ),
               if (!_playback.isLive)
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
                   child: Row(
                     children: [
                       SizedBox(
-                        width: 52,
+                        width: 48,
                         child: _TimeText(player: _player, live: false),
                       ),
                       Expanded(
@@ -3345,7 +3303,7 @@ class _ControlBar extends StatelessWidget {
                         ),
                       ),
                       SizedBox(
-                        width: 52,
+                        width: 48,
                         child: _TimeText(
                             player: _player, live: false, totalOnly: true),
                       ),
@@ -3354,15 +3312,6 @@ class _ControlBar extends StatelessWidget {
                 ),
               Row(
                 children: [
-                  if (!compact)
-                    _MediaChips(playback: _playback, page: page, inline: true),
-                  _BarIcon(
-                    icon: Symbols.skip_previous_rounded,
-                    tooltip: '上一台（PageUp）',
-                    onPressed: () => page._zap(-1),
-                    size: compact ? side : 48,
-                    iconSize: compact ? 18 : 20,
-                  ),
                   _BarIcon(
                     icon: _playback.isPlaying
                         ? Symbols.pause_rounded
@@ -3370,21 +3319,42 @@ class _ControlBar extends StatelessWidget {
                     tooltip: _playback.isPlaying ? '暂停' : '继续',
                     onPressed: page._togglePlay,
                     focusNode: playFocus,
-                    size: compact ? (tight ? 40 : 44) : 48,
-                    iconSize: compact ? 24 : 24,
+                    size: compact ? (tight ? 40 : 44) : 44,
+                    iconSize: 22,
+                  ),
+                  _BarIcon(
+                    icon: Symbols.skip_previous_rounded,
+                    tooltip: '上一台（PageUp）',
+                    onPressed: () => page._zap(-1),
+                    size: compact ? side : 40,
+                    iconSize: 19,
                   ),
                   _BarIcon(
                     icon: Symbols.skip_next_rounded,
                     tooltip: '下一台（PageDown）',
                     onPressed: () => page._zap(1),
-                    size: compact ? side : 48,
-                    iconSize: compact ? 18 : 20,
+                    size: compact ? side : 40,
+                    iconSize: 19,
                   ),
-                  // 手机竖屏的响度交给系统音量键与画面右侧上下滑；底栏不再放音量图标，
-                  // 把位置让给「频道」与「节目单」。
-                  if (!compact) _VolumeControls(page: page, compact: compact),
-                  // 手机竖屏把「频道」与「节目单」并排放在常按区，和上一台/下一台同一处；
-                  // 宽屏与电视的频道入口仍走右缘，节目单在下面那排单独一颗。
+                  if (page._seekable && !compact) ...[
+                    _BarIcon(
+                      icon: Symbols.replay_10_rounded,
+                      tooltip: '快退 10 秒',
+                      onPressed: () =>
+                          page._skip(const Duration(seconds: -10)),
+                      size: 40,
+                      iconSize: 19,
+                    ),
+                    _BarIcon(
+                      icon: Symbols.forward_10_rounded,
+                      tooltip: '快进 10 秒',
+                      onPressed: () =>
+                          page._skip(const Duration(seconds: 10)),
+                      size: 40,
+                      iconSize: 19,
+                    ),
+                  ],
+                  // 手机竖屏的响度交给系统音量键与画面右侧上下滑；底栏留给「频道」与「节目单」。
                   if (compact) ...[
                     if (!tight) const SizedBox(width: 4),
                     if (!tight)
@@ -3407,8 +3377,6 @@ class _ControlBar extends StatelessWidget {
                       iconSize: 19,
                     ),
                   ],
-                  // 时间与媒体信息已经挪到上面两行（直播/点播都在进度区那一侧），
-                  // 按钮行只留动作，中间这段空白把左右两组分开。
                   const Spacer(),
                   if (window != null && !compact)
                     TextButton(
@@ -3421,6 +3389,10 @@ class _ControlBar extends StatelessWidget {
                       ),
                       child: const Text('回直播'),
                     ),
+                  if (!compact) ...[
+                    _VolumeControls(page: page, compact: compact),
+                    const SizedBox(width: 6),
+                  ],
                   // 手机底栏位置紧：倍速、回看、录制都收进「更多」，只留播放与面板入口。
                   if (!compact) _RateButton(player: _player),
                   // 清晰度与频道列表在画面左右缘，截图在「更多」里，这一排只留常按的。
@@ -3857,52 +3829,107 @@ class _VolumeControls extends StatelessWidget {
                 icon: Icon(muted ? Symbols.volume_off_rounded : Symbols.volume_up_rounded,
                     color: Colors.white),
             )
-            else ...[
-              // 与整行同规格的方形键；点击切换静音。
-              _BarIcon(
-                icon: muted ? Symbols.volume_off_rounded : Symbols.volume_up_rounded,
-                tooltip: muted ? '取消静音' : '静音',
-                onPressed: page._toggleMute,
-                size: 48,
-                iconSize: 20,
+            else
+              _VolumePillSlider(
+                volume: effective,
+                muted: muted,
+                onToggleMute: page._toggleMute,
+                onChanged: page._setVolume,
               ),
-              // 滑条照成熟播放器做成细白轨：红色是「录制/直播」的语义色，
-              // 音量用红条会跟状态打架；小圆点也不再去抢画面的注意力。
-              SizedBox(
-                width: 120,
-                child: SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    trackHeight: 3,
-                    thumbShape: const RoundSliderThumbShape(
-                        enabledThumbRadius: 6),
-                    overlayShape:
-                        const RoundSliderOverlayShape(overlayRadius: 10),
-                    activeTrackColor: const Color(0xE6FFFFFF),
-                    inactiveTrackColor: const Color(0x33FFFFFF),
-                    thumbColor: Colors.white,
-                    overlayColor: const Color(0x22FFFFFF),
-                  ),
-                  child: Slider(
-                    min: 0,
-                    max: 100,
-                    value: effective,
-                    onChanged: page._setVolume,
-                  ),
-                ),
-              ),
-              SizedBox(
-                width: 36,
-                child: Text('${effective.round()}%',
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(
-                        color: Color(0x99FFFFFF),
-                        fontSize: 11.5,
-                        fontFeatures: [FontFeature.tabularFigures()])),
-              ),
-            ],
           ],
         );
       },
+    );
+  }
+}
+
+/// 参考图一右下角的胶囊音量滑块：左侧静音按钮 + 填充进度 + 居中百分比，支持点击或横向拖动调音量。
+class _VolumePillSlider extends StatelessWidget {
+  const _VolumePillSlider({
+    required this.volume,
+    required this.muted,
+    required this.onToggleMute,
+    required this.onChanged,
+  });
+
+  final double volume;
+  final bool muted;
+  final VoidCallback onToggleMute;
+  final ValueChanged<double> onChanged;
+
+  static const double _width = 136;
+  static const double _height = 32;
+
+  void _updateFromLocalX(double localX) {
+    final pct = ((localX - 30) / (_width - 34)).clamp(0.0, 1.0) * 100.0;
+    onChanged(pct);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fraction = (volume / 100.0).clamp(0.0, 1.0);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragUpdate: (d) => _updateFromLocalX(d.localPosition.dx),
+      onTapDown: (d) {
+        if (d.localPosition.dx < 32) {
+          onToggleMute();
+        } else {
+          _updateFromLocalX(d.localPosition.dx);
+        }
+      },
+      child: Container(
+        width: _width,
+        height: _height,
+        decoration: BoxDecoration(
+          color: const Color(0x28FFFFFF),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: const Color(0x26FFFFFF)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            FractionallySizedBox(
+              widthFactor: fraction,
+              heightFactor: 1.0,
+              child: const DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Color(0x4DFFFFFF),
+                ),
+              ),
+            ),
+            Row(
+              children: [
+                SizedBox(
+                  width: 32,
+                  height: _height,
+                  child: Icon(
+                    muted
+                        ? Symbols.volume_off_rounded
+                        : Symbols.volume_up_rounded,
+                    size: 17,
+                    color: Colors.white,
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: Text(
+                      '${volume.round()}%',
+                      style: const TextStyle(
+                        color: Color(0xE6FFFFFF),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -4294,13 +4321,10 @@ class _FitButton extends StatelessWidget {
 /// 媒体信息胶囊：分辨率、视频/音频编码、码率各一枚，摆在进度条上方。
 /// 整排点一下开详情；录制中在最左边插一枚红点计时，比原来塞在按钮行末尾更显眼。
 class _MediaChips extends StatelessWidget {
-  const _MediaChips({required this.playback, required this.page, this.inline = false});
+  const _MediaChips({required this.playback, required this.page});
 
   final PlaybackController playback;
   final _PlayerPageState page;
-
-  /// 融进按钮行时不占满行宽（靠左紧排）。
-  final bool inline;
 
   @override
   Widget build(BuildContext context) {
@@ -4321,13 +4345,7 @@ class _MediaChips extends StatelessWidget {
       onTap: () => page._showMediaInfo(context, info),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(6, 2, 6, 2),
-        child: inline
-            ? chips
-            : Row(
-                children: [
-                  Expanded(child: chips),
-                ],
-              ),
+        child: chips,
       ),
     );
   }

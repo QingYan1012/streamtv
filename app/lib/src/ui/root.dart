@@ -86,9 +86,14 @@ class _RootPageState extends State<RootPage> with WindowListener {
   /// 常量表达式里取不了列表的 `length`，所以做成实例 getter，加条目时不必回来改数字。
   int get _settingsIndex => _mainItems.length;
 
-  /// 窄屏底部导航只放最常切的三页，其余从首页与侧栏进；七项挤一条胶囊里点不准。
-  /// 节目单不收在这里：频道页顶部就有进节目单的按钮，它和频道列表是同一件事的两面。
-  static const _barIndexes = [_homeIndex, _channelsIndex, _officialIndex];
+  /// 窄屏（Android）底部导航：首页、频道、央视频、节目单、订阅源五项一字排开，一键直达。
+  static const _barIndexes = [
+    _homeIndex,
+    _channelsIndex,
+    _officialIndex,
+    _guideIndex,
+    _sourcesIndex,
+  ];
 
   /// 已经交给系统标题栏的配色；只有换了才再通知一次 DWM。
   Brightness? _titleBarBrightness;

@@ -43,6 +43,9 @@ class MergedChannel {
   }
 }
 
+/// 单台最多保留的备用路线数（10–15 路区间），避免聚合多源后列表过长。
+const int maxBackupRoutes = 12;
+
 /// 某台的全部可换来源：当前那一台排最前，其余是启用源里的同名台，按真正会播的地址去重。
 ///
 /// 与 [mergeChannels] 共用 [channelMergeKey]：`CCTV-1`、`cctv1`、`CCTV-1 综合 4K`
@@ -58,11 +61,13 @@ List<StoredChannel> channelSourceRoutes(
   final seen = <String>{};
   final routes = <StoredChannel>[];
   void add(StoredChannel item) {
+    if (routes.length >= maxBackupRoutes) return;
     if (seen.add(item.playable.url.toString())) routes.add(item);
   }
 
   add(current);
   for (final item in candidates) {
+    if (routes.length >= maxBackupRoutes) break;
     if (!enabledSources.contains(item.sourceId)) continue;
     if (channelMergeKey(item.channel.name) != key) continue;
     add(item);
@@ -92,17 +97,26 @@ List<MergedChannel> mergeChannels(
 
 MergedChannel _build(String key, List<StoredChannel> routes,
     Map<String, String> preferred, Map<String, ProbeResult> probe) {
+  final sorted = [...routes]
+    ..sort((a, b) => _rank(a, probe).compareTo(_rank(b, probe)));
   final wanted =
-      routes.where((route) => preferred[key] == route.urlKey).toList();
+      sorted.where((route) => preferred[key] == route.urlKey).toList();
   if (wanted.isNotEmpty) {
+    final chosen = wanted.first;
+    final capped = [
+      chosen,
+      for (final r in sorted)
+        if (r.urlKey != chosen.urlKey) r,
+    ].take(maxBackupRoutes).toList(growable: false);
     return MergedChannel(
         key: key,
-        routes: routes,
-        primary: wanted.first,
+        routes: capped,
+        primary: chosen,
         preferredFromPrefs: true);
   }
+  final capped = sorted.take(maxBackupRoutes).toList(growable: false);
   return MergedChannel(
-      key: key, routes: routes, primary: _autoPick(routes, probe));
+      key: key, routes: capped, primary: _autoPick(capped, probe));
 }
 
 StoredChannel _autoPick(

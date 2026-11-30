@@ -1834,7 +1834,7 @@ class AppState extends ChangeNotifier {
   String? _alternatesFor;
   int _autoFallbackAttempts = 0;
   final Set<String> _triedFallbackUrls = {};
-  static const _maxAutoFallbacks = 6;
+  static const _maxAutoFallbacks = maxBackupRoutes;
 
   /// 重连用完仍是错 → 自动找同名备用台并切换；持续出画面 5 秒以上才清零回退计数。
   void _trackPlaybackFallback() {
@@ -1879,7 +1879,7 @@ class AppState extends ChangeNotifier {
       }
       return rank(a).compareTo(rank(b));
     });
-    alternates = raw;
+    alternates = raw.take(maxBackupRoutes).toList(growable: false);
     notifyListeners();
     // 重连超过 3 次仍打不开：自动切换到下一路未试过的同名源。
     if (playback.reconnectExhausted &&
